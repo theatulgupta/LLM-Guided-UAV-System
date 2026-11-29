@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from itertools import product
 from typing import Any, Literal
@@ -14,6 +15,12 @@ ExecutionProvider = Literal[
 ]
 PrecisionMode = Literal["fp32", "int8_dynamic", "int8_static", "fp16"]
 ExecutionMode = Literal["sequential", "parallel"]
+PassName = Literal[
+    "onnx_shape_infer",
+    "eliminate_nop_nodes",
+    "fuse_bn_into_conv",
+    "exclude_sensitive_quant_nodes",
+]
 
 ALLOWED_GRAPH_OPT_LEVELS: tuple[OrtGraphOpt, ...] = ("disable", "basic", "extended", "all")
 ALLOWED_EXECUTION_PROVIDERS: tuple[ExecutionProvider, ...] = (
@@ -26,6 +33,12 @@ ALLOWED_EXECUTION_MODES: tuple[ExecutionMode, ...] = ("sequential", "parallel")
 ALLOWED_INTRA_OP_THREADS: tuple[int, ...] = (1, 2, 4, 8)
 ALLOWED_INTER_OP_THREADS: tuple[int, ...] = (1, 2)
 ALLOWED_ENABLE_MEM_PATTERN: tuple[bool, ...] = (True, False)
+ALLOWED_PASS_NAMES: tuple[str, ...] = (
+    "onnx_shape_infer",
+    "eliminate_nop_nodes",
+    "fuse_bn_into_conv",
+    "exclude_sensitive_quant_nodes",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +131,21 @@ def get_strategy(name: str) -> Strategy:
     return ALLOWED_STRATEGIES[name]
 
 
+def validate_passes(passes: Sequence[str] | None) -> tuple[str, ...]:
+    """Validate and deduplicate an ordered sequence of allowlisted graph pass names."""
+    if passes is None:
+        return ()
+    if isinstance(passes, (str, bytes)) or not isinstance(passes, Sequence):
+        raise ValueError("passes must be a list or tuple of pass names")
+    deduped: list[str] = []
+    for item in passes:
+        if not isinstance(item, str) or item not in ALLOWED_PASS_NAMES:
+            raise ValueError(f"pass {item!r} is not allowlisted; allowed={list(ALLOWED_PASS_NAMES)}")
+        if item not in deduped:
+            deduped.append(item)
+    return tuple(deduped)
+
+
 def validate_strategy_config(config: dict[str, Any]) -> dict[str, Any]:
     """Verify every dimension of a multi-dimensional strategy config is strictly allowlisted."""
 
@@ -162,11 +190,19 @@ def validate_strategy_config(config: dict[str, Any]) -> dict[str, Any]:
     return dict(config)
 
 
-def strategy_from_config(base_name: str, config: dict[str, Any]) -> Strategy:
+def strategy_from_config(
+    base_name: str,
+    config: dict[str, Any],
+    *,
+    passes: Sequence[str] | None = None,
+) -> Strategy:
     base = get_strategy(base_name)
     checked = validate_strategy_config(config)
     opt: OrtGraphOpt = checked["graph_optimization_level"]
-    passes: tuple[str, ...] = () if opt == "disable" else ("onnx_shape_infer",)
+    if passes is not None:
+        resolved_passes = validate_passes(passes)
+    else:
+        resolved_passes = () if opt == "disable" else ("onnx_shape_infer",)
     label = (
         f"{base.name}[{checked['execution_provider']}|{opt}|{checked['precision']}|"
         f"{checked['execution_mode']}|intra={checked['intra_op_num_threads']}|"
@@ -176,7 +212,7 @@ def strategy_from_config(base_name: str, config: dict[str, Any]) -> Strategy:
         name=base.name,
         description=label,
         ort_graph_opt=opt,
-        passes=passes,
+        passes=resolved_passes,
         execution_provider=checked["execution_provider"],
         precision=checked["precision"],
         execution_mode=checked["execution_mode"],

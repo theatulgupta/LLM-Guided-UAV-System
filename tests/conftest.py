@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from compiler.parsers.tiny_cnn import flatten_features, write_tiny_cnn
+from compiler.parsers.tiny_cnn import write_tiny_cnn
 
 
 @pytest.fixture

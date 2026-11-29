@@ -9,6 +9,18 @@
       "type": "string",
       "enum": ["baseline", "ort_basic", "ort_extended", "ort_all"]
     },
+    "passes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "onnx_shape_infer",
+          "eliminate_nop_nodes",
+          "fuse_bn_into_conv",
+          "exclude_sensitive_quant_nodes"
+        ]
+      }
+    },
     "config": {
       "type": "object",
       "required": [

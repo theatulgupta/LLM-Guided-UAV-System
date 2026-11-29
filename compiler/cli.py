@@ -5,17 +5,20 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import uuid
 from pathlib import Path
 
 from compiler.errors import UnknownStrategyError
 from compiler.graph.graph_loader import load_graph
 from compiler.graph.graph_summary import summarize_graph
-from compiler.llm.recommendation_engine import recommend_strategy
+from compiler.history import append_history, write_run_json
 from compiler.llm.prompts import user_prompt
+from compiler.llm.recommendation_engine import recommend_strategy
 from compiler.parsers.tiny_cnn import flatten_features, write_tiny_cnn
 from compiler.pipeline import compile_and_benchmark, get_backend
 from compiler.schema_validate import SchemaError, validate_llm_proposal
 from compiler.strategies import ALLOWED_STRATEGY_NAMES
+from compiler.utils import utc_now_iso
 from nnc.artifact import benchmark_artifact, load_ort_artifact
 from nnc.probe import probe_host
 
@@ -25,11 +28,13 @@ DEFAULT_RESULTS = REPO_ROOT / "experiments" / "results"
 
 
 def _print(data: object) -> None:
+    # Print deterministic JSON output to stdout.
     json.dump(data, sys.stdout, indent=2, sort_keys=True, default=str)
     sys.stdout.write("\n")
 
 
 def cmd_emit_fixture(args: argparse.Namespace) -> int:
+    # Generate the deterministic tiny CNN ONNX test fixture.
     path = write_tiny_cnn(
         Path(args.out),
         gemm_k=args.gemm_k,
@@ -47,6 +52,7 @@ def cmd_emit_fixture(args: argparse.Namespace) -> int:
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
+    # Load an ONNX model and print its static graph summary.
     loaded = load_graph(Path(args.model))
     summary = summarize_graph(loaded)
     _print(summary.to_dict())
@@ -54,17 +60,21 @@ def cmd_analyze(args: argparse.Namespace) -> int:
 
 
 def cmd_recommend(args: argparse.Namespace) -> int:
+    # Produce and validate a schema-bound strategy recommendation.
     loaded = load_graph(Path(args.model))
     summary = summarize_graph(loaded)
     rec = recommend_strategy(summary, override=args.strategy)
     payload = rec.to_dict()
-    validate_llm_proposal(
-        {
-            "strategy": payload["strategy"],
-            "rationale": payload["rationale"],
-            "source": payload["source"],
-        }
-    )
+    proposal_check = {
+        "strategy": payload["strategy"],
+        "rationale": payload["rationale"],
+        "source": payload["source"],
+    }
+    if payload.get("config") is not None:
+        proposal_check["config"] = payload["config"]
+    if payload.get("passes") is not None:
+        proposal_check["passes"] = payload["passes"]
+    validate_llm_proposal(proposal_check)
     if args.show_prompt:
         payload["prompt"] = user_prompt(summary)
     _print(payload)
@@ -72,6 +82,7 @@ def cmd_recommend(args: argparse.Namespace) -> int:
 
 
 def cmd_infer(args: argparse.Namespace) -> int:
+    # Run synthetic inference timings on an ONNX artifact via ORT CPU.
     artifact = load_ort_artifact(Path(args.model), graph_opt=args.graph_opt)
     record = benchmark_artifact(artifact, warmup=args.warmup, iters=args.iters)
     _print(record)
@@ -79,6 +90,7 @@ def cmd_infer(args: argparse.Namespace) -> int:
 
 
 def cmd_compile(args: argparse.Namespace) -> int:
+    # Compile and benchmark a model using an allowlisted strategy and backend.
     record = compile_and_benchmark(
         Path(args.model),
         backend_name=args.backend,
@@ -93,6 +105,7 @@ def cmd_compile(args: argparse.Namespace) -> int:
 
 
 def cmd_baseline(args: argparse.Namespace) -> int:
+    # Run the standard baseline suite on CPU and optional TensorRT/YOLOv8n.
     results = Path(args.results)
     fixture = Path(args.fixture)
     if not fixture.exists():
@@ -128,18 +141,14 @@ def cmd_baseline(args: argparse.Namespace) -> int:
     else:
         skip_record = {
             "schema_version": 1,
+            "run_id": str(uuid.uuid4()),
+            "created_at": utc_now_iso(),
             "backend": "tensorrt",
             "model": {"path": str(fixture), "kind": "fixture"},
             "compile": {"ok": False, "ms": None, "error": None},
             "benchmark": None,
             "skip": {"backend": "tensorrt", "reason": reason},
         }
-        from compiler.history import append_history, write_run_json
-        from compiler.utils.timeutil import utc_now_iso
-        import uuid
-
-        skip_record["run_id"] = str(uuid.uuid4())
-        skip_record["created_at"] = utc_now_iso()
         write_run_json(results / "runs" / f"{skip_record['run_id']}.json", skip_record)
         append_history(results / "history.jsonl", skip_record)
         records.append(skip_record)
@@ -184,11 +193,13 @@ def cmd_baseline(args: argparse.Namespace) -> int:
 
 
 def cmd_probe(args: argparse.Namespace) -> int:
+    # Probe and print host platform, GPU, ROS 2, Gazebo, and PX4 status.
     _print(probe_host())
     return 0
 
 
 def cmd_eval_baselines(args: argparse.Namespace) -> int:
+    # Run the RQ2 Oracle and search baselines on a target ONNX model.
     from compiler.evaluation.baselines import run_oracle_and_baselines
     from compiler.llm.llm_client import build_client
 

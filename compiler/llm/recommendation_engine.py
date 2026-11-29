@@ -30,6 +30,7 @@ class Recommendation:
         out: dict[str, Any] = {
             "strategy": self.strategy.name,
             "config": self.strategy.config_dict(),
+            "passes": list(self.strategy.passes),
             "rationale": self.rationale,
             "source": self.source,
             "fallback_triggered": self.fallback_triggered,
@@ -72,6 +73,7 @@ def recommend_strategy(
         proposal = LlmProposal(
             strategy=override_strategy.name,
             config=override_strategy.config_dict(),
+            passes=override_strategy.passes,
             rationale="caller strategy override",
             source="override",
         )
@@ -84,16 +86,33 @@ def recommend_strategy(
 
     if override is not None:
         strategy = get_strategy(override)
-        proposal = LlmProposal(strategy=override, rationale="caller override", source="override")
+        proposal = LlmProposal(
+            strategy=override,
+            passes=strategy.passes,
+            rationale="caller override",
+            source="override",
+        )
         return Recommendation(strategy=strategy, rationale=proposal.rationale, source=proposal.source, proposal=proposal)
 
     active = client or build_client()
     try:
         proposal = active.propose(summary, history_feedback=history_feedback)
         if proposal.config is not None:
-            strategy = strategy_from_config(proposal.strategy, proposal.config)
+            strategy = strategy_from_config(
+                proposal.strategy,
+                proposal.config,
+                passes=proposal.passes,
+            )
         else:
-            strategy = get_strategy(proposal.strategy)
+            base = get_strategy(proposal.strategy)
+            if proposal.passes is not None:
+                strategy = strategy_from_config(
+                    base.name,
+                    base.config_dict(),
+                    passes=proposal.passes,
+                )
+            else:
+                strategy = base
         if strategy.name not in ALLOWED_STRATEGY_NAMES:
             strategy = get_strategy("baseline")
         return Recommendation(
@@ -109,6 +128,7 @@ def recommend_strategy(
         fallback_proposal = LlmProposal(
             strategy=safe.name,
             config=safe.config_dict(),
+            passes=safe.passes,
             rationale=f"Deterministic fallback to baseline after gate rejection: {exc}",
             source=f"fallback({getattr(active, 'name', 'unknown')})",
             first_try_valid=False,

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from compiler.strategies import ALLOWED_STRATEGY_NAMES, validate_strategy_config
+from compiler.strategies import ALLOWED_PASS_NAMES, ALLOWED_STRATEGY_NAMES, validate_passes, validate_strategy_config
 
 SCHEMA_DIR = Path(__file__).resolve().parents[1] / "schemas"
 LLM_PROPOSAL_SCHEMA_PATH = SCHEMA_DIR / "llm-proposal.schema.json"
@@ -40,6 +40,12 @@ def validate_llm_proposal(payload: dict[str, Any]) -> dict[str, Any]:
         raise SchemaError(
             f"schema enum {list(enum)} does not match ALLOWED_STRATEGY_NAMES {list(ALLOWED_STRATEGY_NAMES)}"
         )
+    if "passes" in schema["properties"]:
+        pass_enum = tuple(schema["properties"]["passes"]["items"]["enum"])
+        if pass_enum != ALLOWED_PASS_NAMES:
+            raise SchemaError(
+                f"schema passes enum {list(pass_enum)} does not match ALLOWED_PASS_NAMES {list(ALLOWED_PASS_NAMES)}"
+            )
     required = schema.get("required", [])
     missing = [key for key in required if key not in payload]
     if missing:
@@ -52,6 +58,11 @@ def validate_llm_proposal(payload: dict[str, Any]) -> dict[str, Any]:
         raise SchemaError(
             f"strategy {strategy!r} is not allowlisted; allowed={list(ALLOWED_STRATEGY_NAMES)}"
         )
+    if "passes" in payload and payload["passes"] is not None:
+        try:
+            validate_passes(payload["passes"])
+        except ValueError as exc:
+            raise SchemaError(str(exc)) from exc
     if "config" in payload and payload["config"] is not None:
         cfg = payload["config"]
         if not isinstance(cfg, dict):

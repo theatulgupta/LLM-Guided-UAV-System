@@ -176,7 +176,11 @@ def compile_and_benchmark(
     try:
         optimized = apply_strategy(loaded.model, strategy, verify_contracts=True)
         optimized_bytes = optimized.SerializeToString()
-        prepared_bytes = quantize_model_bytes(optimized_bytes, strategy.precision)
+        prepared_bytes = quantize_model_bytes(
+            optimized_bytes,
+            strategy.precision,
+            exclude_sensitive_nodes=("exclude_sensitive_quant_nodes" in strategy.passes),
+        )
         compiled = _compile_with_strategy(backend, prepared_bytes, strategy)
         trial_rng = np.random.default_rng(seed)
         trial_feeds = _input_feeds(compiled, optimized, trial_rng)
@@ -225,6 +229,7 @@ def compile_and_benchmark(
         "providers": list(compiled.providers),
         "graph_opt": strategy.ort_graph_opt,
         "precision": strategy.precision,
+        "passes": list(strategy.passes),
     }
     record["benchmark"] = {
         "warmup": warmup,

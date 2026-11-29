@@ -13,11 +13,28 @@ from pathlib import Path
 import re
 import time
 from typing import Any
+import urllib.error
 import urllib.request
 
 from compiler.graph.graph_summary import GraphSummary
 from compiler.llm.prompts import SYSTEM_PROMPT, user_prompt
 from compiler.schema_validate import SchemaError, validate_llm_proposal
+
+
+def _read_dotenv_var(name: str) -> str | None:
+    # Read an API key from a local .env file if not already exported in os.environ.
+    if os.environ.get(name):
+        return os.environ[name].strip()
+    for candidate in (Path(".env"), Path(__file__).resolve().parents[2] / ".env"):
+        if candidate.is_file():
+            for line in candidate.read_text(encoding="utf-8").splitlines():
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#") or "=" not in stripped:
+                    continue
+                key, value = stripped.split("=", 1)
+                if key.strip() == name:
+                    return value.strip().strip("\"'")
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +43,7 @@ class LlmProposal:
     rationale: str
     source: str
     config: dict[str, Any] | None = None
+    passes: tuple[str, ...] | None = None
     raw_reply: str | None = None
     decision_ms: float | None = None
     attempts: int = 1
@@ -39,6 +57,8 @@ class LlmProposal:
         }
         if self.config is not None:
             out["config"] = self.config
+        if self.passes is not None:
+            out["passes"] = list(self.passes)
         return out
 
     def telemetry_dict(self) -> dict[str, Any]:
@@ -55,11 +75,13 @@ def proposal_from_dict(
 ) -> LlmProposal:
     checked = validate_llm_proposal({str(k): v for k, v in payload.items()})
     cfg = checked.get("config")
+    raw_passes = checked.get("passes")
     return LlmProposal(
         strategy=str(checked["strategy"]),
         rationale=str(checked["rationale"]),
         source=str(checked["source"]),
         config=dict(cfg) if isinstance(cfg, dict) else None,
+        passes=tuple(str(p) for p in raw_passes) if isinstance(raw_passes, (list, tuple)) else None,
         raw_reply=raw_reply,
         decision_ms=decision_ms,
         attempts=attempts,
@@ -68,9 +90,9 @@ def proposal_from_dict(
 
 
 def _extract_json_object(text: str) -> dict[str, Any]:
-    """Parse JSON from raw text, tolerating markdown code fences for unconstrained baselines."""
+    """Parse JSON from raw text, stripping <think> blocks and markdown code fences."""
 
-    cleaned = text.strip()
+    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
     fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL)
     if fence:
         cleaned = fence.group(1)
@@ -94,8 +116,10 @@ def _openai_compatible_chat(
     user_msg: str,
     temperature: float = 0.0,
     response_format: dict[str, Any] | None = None,
-    timeout_s: float = 60.0,
+    timeout_s: float = 120.0,
+    max_transport_retries: int = 3,
 ) -> tuple[str, dict[str, Any]]:
+    # Send an OpenAI-compatible chat request with automatic HTTP 429/503 backoff.
     body: dict[str, Any] = {
         "model": model,
         "temperature": temperature,
@@ -107,21 +131,31 @@ def _openai_compatible_chat(
     if response_format is not None:
         body["response_format"] = response_format
 
-    req = urllib.request.Request(
-        f"{base_url.rstrip('/')}/chat/completions",
-        data=json.dumps(body).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-            "User-Agent": "LLM-Neural-Compiler/1.0",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    content = data["choices"][0]["message"]["content"]
-    usage = data.get("usage", {})
-    return str(content), usage
+    payload_bytes = json.dumps(body).encode("utf-8")
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}",
+        "User-Agent": "LLM-Neural-Compiler/1.0",
+    }
+    url = f"{base_url.rstrip('/')}/chat/completions"
+
+    rate_limit_retries = 0
+    for attempt in range(1, max_transport_retries + 2):
+        req = urllib.request.Request(url, data=payload_bytes, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            content = data["choices"][0]["message"]["content"]
+            usage = dict(data.get("usage") or {})
+            usage["_rate_limits"] = rate_limit_retries
+            return str(content), usage
+        except urllib.error.HTTPError as exc:
+            if exc.code in (429, 500, 502, 503, 504) and attempt <= max_transport_retries:
+                rate_limit_retries += 1
+                time.sleep(min(6.0 * attempt, 20.0))
+                continue
+            raise
+    raise RuntimeError("Exceeded transport retry budget")
 
 
 class HeuristicLlmClient:
@@ -194,7 +228,13 @@ class UnconstrainedLlmClient:
     ) -> None:
         self.model = model or os.environ.get("NNC_LLM_MODEL", "llama-3.1-8b-instant")
         self.base_url = base_url or os.environ.get("NNC_LLM_BASE_URL", "https://api.groq.com/openai/v1")
-        self.api_key = api_key or os.environ.get("NNC_LLM_API_KEY") or os.environ.get("GROQ_API_KEY") or "ollama"
+        self.api_key = (
+            api_key
+            or _read_dotenv_var("NNC_LLM_API_KEY")
+            or _read_dotenv_var("GEMINI_API_KEY")
+            or _read_dotenv_var("GROQ_API_KEY")
+            or "ollama"
+        )
         self.max_retries = max_retries
 
     def propose(
@@ -204,6 +244,8 @@ class UnconstrainedLlmClient:
         history_feedback: list[dict[str, Any]] | None = None,
     ) -> LlmProposal:
         prompt = user_prompt(summary, history_feedback=history_feedback)
+        if "qwen3" in self.model.lower():
+            prompt = f"{prompt}\n/no_think"
         t0 = time.perf_counter()
         last_err: Exception | None = None
         last_raw = ""
@@ -248,7 +290,13 @@ class HostedStructuredLlmClient:
     ) -> None:
         self.model = model or os.environ.get("NNC_LLM_MODEL", "qwen2.5-coder:7b")
         self.base_url = base_url or os.environ.get("NNC_LLM_BASE_URL", "http://127.0.0.1:11434/v1")
-        self.api_key = api_key or os.environ.get("NNC_LLM_API_KEY") or os.environ.get("GROQ_API_KEY") or "ollama"
+        self.api_key = (
+            api_key
+            or _read_dotenv_var("NNC_LLM_API_KEY")
+            or _read_dotenv_var("GEMINI_API_KEY")
+            or _read_dotenv_var("GROQ_API_KEY")
+            or "ollama"
+        )
 
     def propose(
         self,
@@ -257,25 +305,36 @@ class HostedStructuredLlmClient:
         history_feedback: list[dict[str, Any]] | None = None,
     ) -> LlmProposal:
         prompt = user_prompt(summary, history_feedback=history_feedback)
+        if "qwen3" in self.model.lower():
+            prompt = f"{prompt}\n/no_think"
         t0 = time.perf_counter()
-        raw, _ = _openai_compatible_chat(
-            base_url=self.base_url,
-            api_key=self.api_key,
-            model=self.model,
-            system_msg=SYSTEM_PROMPT,
-            user_msg=prompt,
-            temperature=0.0,
-            response_format={"type": "json_object"},
-        )
-        parsed = _extract_json_object(raw)
-        parsed.setdefault("source", f"{self.name}:{self.model}")
-        return proposal_from_dict(
-            parsed,
-            raw_reply=raw,
-            decision_ms=(time.perf_counter() - t0) * 1000.0,
-            attempts=1,
-            first_try_valid=True,
-        )
+        last_err: Exception | None = None
+        last_raw = ""
+        for attempt in range(1, 3):
+            extra = "" if attempt == 1 else f"\nPrevious output failed validation: {last_err}. Return valid JSON only."
+            raw, _ = _openai_compatible_chat(
+                base_url=self.base_url,
+                api_key=self.api_key,
+                model=self.model,
+                system_msg=SYSTEM_PROMPT,
+                user_msg=prompt + extra,
+                temperature=0.0,
+                response_format={"type": "json_object"},
+            )
+            last_raw = raw
+            try:
+                parsed = _extract_json_object(raw)
+                parsed.setdefault("source", f"{self.name}:{self.model}")
+                return proposal_from_dict(
+                    parsed,
+                    raw_reply=raw,
+                    decision_ms=(time.perf_counter() - t0) * 1000.0,
+                    attempts=attempt,
+                    first_try_valid=(attempt == 1),
+                )
+            except Exception as exc:
+                last_err = exc
+        raise SchemaError(f"HostedStructuredLlmClient failed after 2 attempts: {last_err} | raw={last_raw!r}")
 
 
 class ConstrainedOutlinesLlmClient:
@@ -298,8 +357,8 @@ class ConstrainedOutlinesLlmClient:
         if self._generator is not None:
             return
         try:
-            import outlines
-            from pydantic import BaseModel, Field
+            import outlines  # type: ignore[import-not-found]
+            from pydantic import BaseModel, Field  # type: ignore[import-not-found]
             from typing import Literal
         except ImportError as exc:
             raise RuntimeError(
@@ -317,6 +376,14 @@ class ConstrainedOutlinesLlmClient:
 
         class ProposalModel(BaseModel):
             strategy: Literal["baseline", "ort_basic", "ort_extended", "ort_all"]
+            passes: list[
+                Literal[
+                    "onnx_shape_infer",
+                    "eliminate_nop_nodes",
+                    "fuse_bn_into_conv",
+                    "exclude_sensitive_quant_nodes",
+                ]
+            ] = Field(default_factory=lambda: ["onnx_shape_infer"])
             config: MultiDimConfigModel
             rationale: str = Field(min_length=5)
             source: str = Field(min_length=1)
@@ -352,7 +419,7 @@ class ConstrainedOutlinesLlmClient:
 
 
 def build_client() -> Any:
-    """Factory: NNC_LLM_BACKEND=heuristic|mock|unconstrained|structured_api|outlines."""
+    """Factory: NNC_LLM_BACKEND=heuristic|mock|unconstrained|structured_api|gemini|outlines."""
 
     backend = os.environ.get("NNC_LLM_BACKEND", "heuristic").strip().lower()
     if backend in {"", "heuristic"}:
@@ -373,8 +440,22 @@ def build_client() -> Any:
         return UnconstrainedLlmClient()
     if backend == "structured_api":
         return HostedStructuredLlmClient()
+    if backend == "gemini":
+        api_key = (
+            _read_dotenv_var("GEMINI_API_KEY")
+            or _read_dotenv_var("GOOGLE_API_KEY")
+            or _read_dotenv_var("NNC_LLM_API_KEY")
+            or ""
+        )
+        if not api_key:
+            raise SchemaError("GEMINI_API_KEY or GOOGLE_API_KEY environment variable is required for gemini backend")
+        return HostedStructuredLlmClient(
+            model=os.environ.get("NNC_LLM_MODEL", "gemini-flash-lite-latest"),
+            base_url=os.environ.get("NNC_LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"),
+            api_key=api_key,
+        )
     if backend == "outlines":
         return ConstrainedOutlinesLlmClient()
     raise SchemaError(
-        f"unknown NNC_LLM_BACKEND {backend!r}; use heuristic, mock, unconstrained, structured_api, or outlines"
+        f"unknown NNC_LLM_BACKEND {backend!r}; use heuristic, mock, unconstrained, structured_api, gemini, or outlines"
     )

@@ -1,20 +1,19 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import numpy as np
+import onnx
+from onnx import TensorProto, helper, numpy_helper
 import pytest
 
 from compiler.errors import DimensionalContractError
-from compiler.evaluation.baselines import compute_regret, run_oracle_and_baselines
+from compiler.evaluation.baselines import compute_regret
 from compiler.evaluation.fidelity import compare_outputs, evaluate_top1_agreement
 from compiler.graph.contracts import verify_dimensional_contracts
 from compiler.graph.graph_analyzer import analyze_graph
-from compiler.graph.graph_loader import load_graph
-from compiler.graph.graph_summary import summarize_graph
+from compiler.graph.graph_loader import load_graph, load_graph_bytes
+from compiler.graph.graph_summary import GraphSummary, summarize_graph
 from compiler.llm.llm_client import MockLlmClient, _extract_json_object
-from compiler.llm.prompts import user_prompt
+from compiler.llm.prompts import format_history_feedback, probe_hardware_summary, user_prompt
 from compiler.llm.recommendation_engine import recommend_strategy
 from compiler.optimization.quantizer import quantize_model_bytes
 from compiler.pipeline import compile_and_benchmark
@@ -28,7 +27,6 @@ from compiler.strategies import (
 
 def test_shape_aware_flops_on_tiny_cnn(tiny_path) -> None:
     stats = analyze_graph(load_graph(tiny_path))
-    # Tiny CNN: Conv(4608 + 36*0? bias=4*64=256) + ReLU(256) + MaxPool(256) + Gemm(1024+8) = 6408
     assert stats["estimated_flops"] is not None
     assert stats["estimated_flops"] >= 5632
     assert stats["estimated_macs"] == stats["estimated_flops"] // 2
@@ -143,3 +141,471 @@ def test_extract_json_and_regret_math() -> None:
     parsed = _extract_json_object('```json\n{"strategy": "ort_all", "rationale": "ok", "source": "x"}\n```')
     assert parsed["strategy"] == "ort_all"
     assert compute_regret(12.0, 10.0) == pytest.approx(0.2)
+
+
+def test_graph_summary_backward_compatibility_and_prompt_dict(tiny_path) -> None:
+    summary = summarize_graph(load_graph(tiny_path))
+    full_dict = summary.to_dict()
+    for legacy_key in (
+        "source",
+        "sha256",
+        "opset",
+        "ir_version",
+        "producer",
+        "node_count",
+        "op_counts",
+        "param_count",
+        "initializer_bytes",
+        "estimated_flops",
+        "inputs",
+        "outputs",
+        "notes",
+    ):
+        assert legacy_key in full_dict
+
+    p_dict = summary.prompt_dict()
+    assert p_dict["schema"] == "GraphContext"
+    assert p_dict["model"]["name"] == "tiny_cnn.onnx"
+    assert "sha256" not in p_dict
+    assert "sha256" not in p_dict["model"]
+    assert "ir_version" not in p_dict["model"]
+    assert "producer" not in p_dict["model"]
+    assert "/" not in p_dict["model"]["name"]
+    assert p_dict["io"]["has_dynamic_axes"] is False
+    assert p_dict["io"]["max_intermediate_tensor_mb"] is not None
+    assert p_dict["io"]["max_intermediate_tensor_mb"] > 0
+
+
+def test_top10_operator_truncation_and_other_ops(tiny_path) -> None:
+    loaded = load_graph(tiny_path)
+    base = summarize_graph(loaded)
+    many_ops = {f"Op_{i:02d}": (20 - i) for i in range(14)}
+    custom = GraphSummary(
+        source=base.source,
+        sha256=base.sha256,
+        opset=base.opset,
+        ir_version=base.ir_version,
+        producer=base.producer,
+        node_count=sum(many_ops.values()),
+        op_counts=many_ops,
+        param_count=base.param_count,
+        initializer_bytes=base.initializer_bytes,
+        estimated_flops=base.estimated_flops,
+        inputs=base.inputs,
+        outputs=base.outputs,
+        notes=base.notes,
+    )
+    p_dict = custom.prompt_dict()
+    top_ops = p_dict["op_counts_top10"]
+    assert len(top_ops) == 11  # 10 top ops + _other_ops
+    assert "_other_ops" in top_ops
+    assert top_ops["_other_ops"] == sum(20 - i for i in range(10, 14))
+    assert list(top_ops.keys())[:3] == ["Op_00", "Op_01", "Op_02"]
+
+
+def test_flop_category_accounting_sum_matches_total(tiny_path) -> None:
+    stats = analyze_graph(load_graph(tiny_path))
+    prof = stats["compute_profile"]
+    assert isinstance(prof, dict)
+    pct_sum = (
+        prof["standard_conv_flops_pct"]
+        + prof["depthwise_conv_flops_pct"]
+        + prof["matmul_gemm_flops_pct"]
+        + prof["elemwise_pool_flops_pct"]
+        + prof["other_supported_flops_pct"]
+    )
+    assert pct_sum == pytest.approx(100.0, abs=0.05)
+    assert prof["standard_conv_flops_pct"] > 70.0
+    assert prof["depthwise_conv_flops_pct"] == 0.0
+    assert prof["matmul_gemm_flops_pct"] > 10.0
+    assert prof["flops_per_weight_byte"] == pytest.approx(6408.0 / 2240.0, abs=0.02)
+
+
+def _make_loaded(model: onnx.ModelProto, name: str = "test.onnx"):
+    onnx.checker.check_model(model)
+    return load_graph_bytes(model.SerializeToString(), source=name, check=True)
+
+
+def test_standard_vs_depthwise_vs_grouped_conv_classification() -> None:
+    rng = np.random.default_rng(0)
+    x_info = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 4, 8, 8])
+    y_info = helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 8, 8, 8])
+
+    # 1) Depthwise Conv with channel multiplier 2: Cin=4, group=4, Cout=8 -> W shape [8, 1, 3, 3]
+    dw_w = numpy_helper.from_array(rng.standard_normal((8, 1, 3, 3), dtype=np.float32), name="dw_w")
+    # 2) Grouped (non-depthwise) Conv: Cin=8, group=2, Cout=8 -> W shape [8, 4, 1, 1]
+    grp_w = numpy_helper.from_array(rng.standard_normal((8, 4, 1, 1), dtype=np.float32), name="grp_w")
+
+    nodes = [
+        helper.make_node("Conv", ["x", "dw_w"], ["h"], group=4, kernel_shape=[3, 3], pads=[1, 1, 1, 1]),
+        helper.make_node("Conv", ["h", "grp_w"], ["y"], group=2, kernel_shape=[1, 1]),
+    ]
+    graph = helper.make_graph(nodes, "dw_vs_grp", [x_info], [y_info], [dw_w, grp_w])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)], ir_version=8)
+
+    stats = analyze_graph(_make_loaded(model, "dw_vs_grp.onnx"))
+    motifs = stats["motifs"]
+    prof = stats["compute_profile"]
+    assert motifs["depthwise_conv_count"] == 1
+    assert prof["depthwise_conv_flops_pct"] > 0.0
+    assert prof["standard_conv_flops_pct"] > 0.0
+    assert prof["depthwise_conv_flops_pct"] + prof["standard_conv_flops_pct"] == pytest.approx(100.0, abs=0.05)
+
+
+def test_conv_bn_and_conv_activation_adjacency_motifs() -> None:
+    rng = np.random.default_rng(1)
+    x_info = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 4, 8, 8])
+    y_info = helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 4, 8, 8])
+
+    w1 = numpy_helper.from_array(rng.standard_normal((4, 4, 3, 3), dtype=np.float32), name="w1")
+    w2 = numpy_helper.from_array(rng.standard_normal((4, 4, 3, 3), dtype=np.float32), name="w2")
+    scale = numpy_helper.from_array(np.ones((4,), dtype=np.float32), name="scale")
+    bias = numpy_helper.from_array(np.zeros((4,), dtype=np.float32), name="bias")
+    mean = numpy_helper.from_array(np.zeros((4,), dtype=np.float32), name="mean")
+    var = numpy_helper.from_array(np.ones((4,), dtype=np.float32), name="var")
+
+    nodes = [
+        helper.make_node("Conv", ["x", "w1"], ["c1"], kernel_shape=[3, 3], pads=[1, 1, 1, 1]),
+        helper.make_node("BatchNormalization", ["c1", "scale", "bias", "mean", "var"], ["bn1"]),
+        helper.make_node("Relu", ["bn1"], ["r1"]),
+        helper.make_node("Conv", ["r1", "w2"], ["c2"], kernel_shape=[3, 3], pads=[1, 1, 1, 1]),
+        helper.make_node("Sigmoid", ["c2"], ["y"]),
+    ]
+    graph = helper.make_graph(nodes, "conv_bn_act", [x_info], [y_info], [w1, w2, scale, bias, mean, var])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)], ir_version=8)
+
+    stats = analyze_graph(_make_loaded(model, "conv_bn_act.onnx"))
+    motifs = stats["motifs"]
+    assert motifs["conv_bn_adjacent"] == 1
+    assert motifs["conv_activation_adjacent"] == 2
+    assert motifs["quant_sensitive_ops"]["Sigmoid"] == 1
+
+
+def test_matmul_softmax_attention_motif_detection() -> None:
+    q_info = helper.make_tensor_value_info("q", TensorProto.FLOAT, [1, 4, 16, 8])
+    k_info = helper.make_tensor_value_info("k", TensorProto.FLOAT, [1, 4, 8, 16])
+    v_info = helper.make_tensor_value_info("v", TensorProto.FLOAT, [1, 4, 16, 8])
+    out_info = helper.make_tensor_value_info("out", TensorProto.FLOAT, [1, 4, 16, 8])
+    scale = numpy_helper.from_array(np.array([2.8284], dtype=np.float32), name="scale")
+
+    nodes = [
+        helper.make_node("MatMul", ["q", "k"], ["qk"]),
+        helper.make_node("Div", ["qk", "scale"], ["qk_scaled"]),
+        helper.make_node("Softmax", ["qk_scaled"], ["attn"], axis=-1),
+        helper.make_node("MatMul", ["attn", "v"], ["out"]),
+    ]
+    graph = helper.make_graph(nodes, "attn_block", [q_info, k_info, v_info], [out_info], [scale])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)], ir_version=8)
+
+    summary = summarize_graph(_make_loaded(model, "attn_block.onnx"))
+    assert summary.motifs["matmul_softmax_adjacent"] == 1
+    assert summary.motifs["quant_sensitive_ops"]["Softmax"] == 1
+    assert any("MatMul->Softmax attention motif detected" in n for n in summary.notes)
+
+
+def test_multi_consumer_tensors_and_parallel_dag_width() -> None:
+    rng = np.random.default_rng(2)
+    x_info = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 4, 8, 8])
+    y_info = helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 4, 8, 8])
+    w1 = numpy_helper.from_array(rng.standard_normal((4, 4, 1, 1), dtype=np.float32), name="w1")
+    w2 = numpy_helper.from_array(rng.standard_normal((4, 4, 1, 1), dtype=np.float32), name="w2")
+
+    nodes = [
+        helper.make_node("Conv", ["x", "w1"], ["b1"], kernel_shape=[1, 1]),
+        helper.make_node("Conv", ["x", "w2"], ["b2"], kernel_shape=[1, 1]),
+        helper.make_node("Add", ["b1", "b2"], ["y"]),
+    ]
+    graph = helper.make_graph(nodes, "fork_join", [x_info], [y_info], [w1, w2])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)], ir_version=8)
+
+    stats = analyze_graph(_make_loaded(model, "fork_join.onnx"))
+    topo = stats["topology"]
+    assert topo["multi_consumer_tensors"] == 1
+    assert topo["merge_node_count"] == 1
+    assert topo["max_parallel_width"] == 2
+
+
+def test_dynamic_dimensions_and_intermediate_tensor_size() -> None:
+    x_info = helper.make_tensor_value_info("x", TensorProto.FLOAT, ["batch", 3, 64, 64])
+    y_info = helper.make_tensor_value_info("y", TensorProto.FLOAT, ["batch", 3, 64, 64])
+    node = helper.make_node("Relu", ["x"], ["y"])
+    graph = helper.make_graph([node], "dyn_graph", [x_info], [y_info])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)], ir_version=8)
+
+    summary = summarize_graph(_make_loaded(model, "dyn_graph.onnx"))
+    assert summary.has_dynamic_axes is True
+    assert summary.max_intermediate_tensor_mb is None
+    assert any("dynamic or unknown tensor dimensions present" in n for n in summary.notes)
+
+
+def test_empty_and_malformed_graph_safe_handling(broken_k16_path) -> None:
+    x_info = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 4])
+    y_info = helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 4])
+    empty_graph = helper.make_graph([], "empty", [x_info], [y_info])
+    empty_model = helper.make_model(empty_graph, opset_imports=[helper.make_opsetid("", 13)], ir_version=8)
+    loaded_empty = load_graph_bytes(empty_model.SerializeToString(), source="empty.onnx", check=False)
+    empty_summary = summarize_graph(loaded_empty)
+    assert empty_summary.node_count == 0
+    assert empty_summary.estimated_flops == 0
+    assert empty_summary.compute_profile["standard_conv_flops_pct"] is None
+    assert empty_summary.topology["max_parallel_width"] == 0
+
+    broken_loaded = load_graph(broken_k16_path, check=False)
+    broken_summary = summarize_graph(broken_loaded)
+    assert broken_summary.node_count == 5
+    assert broken_summary.prompt_dict()["schema"] == "GraphContext"
+
+
+def test_bounded_history_deduplication_and_best_plus_recent_selection() -> None:
+    def _rec(intra: int, p95: float, sha: str = "sha_target") -> dict:
+        return {
+            "model": {"sha256": sha},
+            "strategy": {
+                "strategy": "ort_extended",
+                "config": {"intra_op_num_threads": intra, "precision": "fp32"},
+            },
+            "compile": {"ok": True},
+            "benchmark": {"latency_ms": {"mean": p95 * 0.9, "p95": p95}},
+            "fidelity": {"cosine_similarity": 1.0},
+        }
+
+    records = [
+        _rec(1, 50.0),
+        _rec(1, 48.0),
+        _rec(2, 12.0),
+        _rec(4, 15.0),
+        _rec(8, 90.0),
+        {"model": {"sha256": "sha_target"}, "strategy": {"strategy": "ort_all", "config": {"intra_op_num_threads": 4, "precision": "int8_dynamic"}}, "compile": {"ok": True}, "benchmark": {"latency_ms": {"mean": 70.0, "p95": 80.0}}, "fidelity": {"cosine_similarity": 0.99}},
+        {"model": {"sha256": "sha_target"}, "strategy": {"strategy": "baseline", "config": {"intra_op_num_threads": 2, "precision": "int8_dynamic"}}, "compile": {"ok": True}, "benchmark": {"latency_ms": {"mean": 75.0, "p95": 85.0}}, "fidelity": {"cosine_similarity": 0.99}},
+    ]
+    text = format_history_feedback(records, limit=4, model_sha256="sha_target")
+    bullet_lines = [line for line in text.splitlines() if line.startswith("- strategy=")]
+    assert len(bullet_lines) == 4
+    assert "p95_ms=12.0" in text
+    assert "p95_ms=15.0" in text
+    assert "p95_ms=80.0" in text
+    assert "p95_ms=85.0" in text
+    assert "2 additional unique historical configuration(s) omitted" in text
+
+
+def test_history_model_sha256_identity_filtering(tiny_path) -> None:
+    summary = summarize_graph(load_graph(tiny_path))
+    records = [
+        {
+            "model": {"sha256": "different_model_sha"},
+            "strategy": {"strategy": "ort_all", "config": {"precision": "fp32"}},
+            "compile": {"ok": True},
+            "benchmark": {"latency_ms": {"mean": 999.0, "p95": 999.0}},
+        },
+        {
+            "model": {"sha256": summary.sha256},
+            "strategy": {"strategy": "ort_extended", "config": {"precision": "fp32"}},
+            "compile": {"ok": True},
+            "benchmark": {"latency_ms": {"mean": 1.23, "p95": 1.45}},
+        },
+    ]
+    prompt = user_prompt(summary, history_feedback=records)
+    assert "999.0" not in prompt
+    assert "1.45" in prompt
+
+
+def test_compact_prompt_budget_and_hardware_probe(tiny_path) -> None:
+    summary = summarize_graph(load_graph(tiny_path))
+    hw = probe_hardware_summary()
+    assert "logical_cores=" in hw
+    assert "installed_eps=" in hw
+
+    prompt = user_prompt(summary)
+    assert '"schema":"GraphContext"' in prompt
+    assert summary.sha256 not in prompt
+    assert len(prompt) < 2800
+
+
+def test_unknown_conv_spatial_dims_not_fabricated() -> None:
+    x_unk = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 3, "H", "W"])
+    y_unk = helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 8, "H", "W"])
+    w_unk = numpy_helper.from_array(np.zeros((8, 3, 3, 3), dtype=np.float32), name="w")
+    node = helper.make_node("Conv", ["x", "w"], ["y"], kernel_shape=[3, 3], pads=[1, 1, 1, 1])
+    model = helper.make_model(
+        helper.make_graph([node], "conv_unk", [x_unk], [y_unk], [w_unk]),
+        opset_imports=[helper.make_opsetid("", 13)],
+        ir_version=8,
+    )
+    stats = analyze_graph(_make_loaded(model, "conv_unk.onnx"))
+    assert stats["estimated_flops"] is None
+    assert stats["compute_profile"]["unknown_shape_op_count"] == 1
+
+
+def test_prompt_budget_report_normal_and_oversized(tiny_path) -> None:
+    from compiler.llm.prompts import build_prompt_report
+
+    summary = summarize_graph(load_graph(tiny_path))
+    normal = build_prompt_report(summary, max_chars=3200)
+    assert normal["budget_satisfied"] is True
+    assert normal["overflow_chars"] == 0
+    assert normal["char_count"] == len(normal["prompt"])
+
+    oversized = build_prompt_report(summary, max_chars=500)
+    assert oversized["budget_satisfied"] is False
+    assert oversized["overflow_chars"] == oversized["char_count"] - 500
+    assert '"schema":"GraphContext"' in oversized["prompt"]
+
+
+def test_eliminate_nop_nodes_and_fuse_bn_into_conv_numerical_equivalence() -> None:
+    from compiler.optimization.passes import apply_pass
+    from nnc.backends.ort_cpu import OrtCpuBackend
+
+    rng = np.random.default_rng(42)
+    x_info = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 4, 8, 8])
+    y_info = helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 4, 8, 8])
+
+    w = numpy_helper.from_array(rng.standard_normal((4, 4, 3, 3), dtype=np.float32), name="w")
+    b = numpy_helper.from_array(rng.standard_normal((4,), dtype=np.float32), name="b")
+    scale = numpy_helper.from_array(np.array([1.5, 0.8, 1.2, 2.0], dtype=np.float32), name="scale")
+    bias = numpy_helper.from_array(np.array([0.1, -0.2, 0.05, 0.3], dtype=np.float32), name="bias")
+    mean = numpy_helper.from_array(np.array([0.5, -0.1, 0.2, 0.0], dtype=np.float32), name="mean")
+    var = numpy_helper.from_array(np.array([0.25, 1.0, 0.5, 2.0], dtype=np.float32), name="var")
+
+    nodes = [
+        helper.make_node("Identity", ["x"], ["x_id"]),
+        helper.make_node("Conv", ["x_id", "w", "b"], ["conv_out"], kernel_shape=[3, 3], pads=[1, 1, 1, 1]),
+        helper.make_node("BatchNormalization", ["conv_out", "scale", "bias", "mean", "var"], ["bn_out"], epsilon=1e-5),
+        helper.make_node("Relu", ["bn_out"], ["y"]),
+    ]
+    graph = helper.make_graph(nodes, "conv_bn_nop", [x_info], [y_info], [w, b, scale, bias, mean, var])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)], ir_version=8)
+    onnx.checker.check_model(model)
+
+    after_nop = apply_pass("eliminate_nop_nodes", model)
+    assert all(n.op_type != "Identity" for n in after_nop.graph.node)
+
+    fused = apply_pass("fuse_bn_into_conv", after_nop)
+    assert [n.op_type for n in fused.graph.node] == ["Conv", "Relu"]
+
+    backend = OrtCpuBackend()
+    ref_sess = backend.compile(model.SerializeToString(), graph_opt="disable")
+    fused_sess = backend.compile(fused.SerializeToString(), graph_opt="disable")
+
+    feed = {"x": rng.standard_normal((1, 4, 8, 8), dtype=np.float32)}
+    ref_out = backend.infer(ref_sess, feed)[0]
+    fused_out = backend.infer(fused_sess, feed)[0]
+    assert np.allclose(ref_out, fused_out, atol=1e-5)
+
+
+def test_exclude_sensitive_quant_nodes_pass_and_detector() -> None:
+    from compiler.optimization.passes import apply_pass, find_sensitive_quant_nodes
+
+    q_info = helper.make_tensor_value_info("q", TensorProto.FLOAT, [1, 4, 8, 8])
+    k_info = helper.make_tensor_value_info("k", TensorProto.FLOAT, [1, 4, 8, 8])
+    out_info = helper.make_tensor_value_info("out", TensorProto.FLOAT, [1, 4, 8, 8])
+
+    nodes = [
+        helper.make_node("MatMul", ["q", "k"], ["qk"], name="attn_matmul_qk"),
+        helper.make_node("Softmax", ["qk"], ["attn"], axis=-1, name="attn_softmax"),
+        helper.make_node("Sigmoid", ["attn"], ["out"], name="head_sigmoid"),
+    ]
+    graph = helper.make_graph(nodes, "sens_graph", [q_info, k_info], [out_info])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)], ir_version=8)
+
+    tagged = apply_pass("exclude_sensitive_quant_nodes", model)
+    assert any(p.key == "nnc_exclude_sensitive_quant" and p.value == "true" for p in tagged.metadata_props)
+
+    excluded = find_sensitive_quant_nodes(tagged)
+    assert "attn_matmul_qk" in excluded
+    assert "attn_softmax" in excluded
+    assert "head_sigmoid" in excluded
+
+
+def test_schema_and_recommendation_accept_allowlisted_passes(tiny_path) -> None:
+    cfg = {
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "disable",
+        "precision": "fp32",
+        "execution_mode": "sequential",
+        "intra_op_num_threads": 2,
+        "inter_op_num_threads": 1,
+        "enable_mem_pattern": True,
+    }
+    proposal_dict = {
+        "strategy": "baseline",
+        "passes": ["onnx_shape_infer", "eliminate_nop_nodes", "fuse_bn_into_conv"],
+        "config": cfg,
+        "rationale": "Fuse BN into Conv while keeping ORT layout transforms disabled.",
+        "source": "unit-test",
+    }
+    validate_llm_proposal(proposal_dict)
+
+    summary = summarize_graph(load_graph(tiny_path))
+    rec = recommend_strategy(summary, client=MockLlmClient(proposal_dict))
+    assert rec.strategy.passes == ("onnx_shape_infer", "eliminate_nop_nodes", "fuse_bn_into_conv")
+    assert rec.to_dict()["passes"] == ["onnx_shape_infer", "eliminate_nop_nodes", "fuse_bn_into_conv"]
+
+    bad_proposal = dict(proposal_dict, passes=["invented_magic_pass"])
+    with pytest.raises(SchemaError):
+        validate_llm_proposal(bad_proposal)
+
+
+def test_extract_json_strips_qwen3_think_blocks() -> None:
+    from compiler.llm.llm_client import _extract_json_object
+
+    raw = '<think>\nLet me analyze the depthwise conv ratio...\n</think>\n{"strategy":"ort_basic","rationale":"short","source":"qwen3"}'
+    parsed = _extract_json_object(raw)
+    assert parsed["strategy"] == "ort_basic"
+
+
+def test_conv_with_bias_int8_dynamic_compiles_on_ort_cpu() -> None:
+    # Verify that biased Conv nodes are excluded from dynamic INT8 so ORT CPU never crashes on ConvInteger.
+    from nnc.backends.ort_cpu import OrtCpuBackend
+
+    rng = np.random.default_rng(7)
+    x_info = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 3, 16, 16])
+    y_info = helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 16, 4])
+    patch_w = numpy_helper.from_array(rng.standard_normal((4, 3, 4, 4), dtype=np.float32), name="patch_w")
+    patch_b = numpy_helper.from_array(rng.standard_normal((4,), dtype=np.float32), name="patch_b")
+    proj_w = numpy_helper.from_array(rng.standard_normal((4, 4), dtype=np.float32), name="proj_w")
+    shape_const = numpy_helper.from_array(np.array([1, 16, 4], dtype=np.int64), name="shape_const")
+
+    nodes = [
+        helper.make_node("Conv", ["x", "patch_w", "patch_b"], ["conv_out"], kernel_shape=[4, 4], strides=[4, 4], name="patch_conv"),
+        helper.make_node("Reshape", ["conv_out", "shape_const"], ["tokens"], name="reshape_tokens"),
+        helper.make_node("Softmax", ["tokens"], ["attn"], axis=-1, name="attn_softmax"),
+        helper.make_node("MatMul", ["attn", "proj_w"], ["y"], name="proj_matmul"),
+    ]
+    graph = helper.make_graph(nodes, "mini_vit", [x_info], [y_info], [patch_w, patch_b, proj_w, shape_const])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)], ir_version=8)
+
+    q_bytes = quantize_model_bytes(model.SerializeToString(), "int8_dynamic", exclude_sensitive_nodes=True)
+    backend = OrtCpuBackend()
+    compiled = backend.compile(q_bytes, graph_opt="extended")
+    out = backend.infer(compiled, {"x": rng.standard_normal((1, 3, 16, 16), dtype=np.float32)})
+    assert out[0].shape == (1, 16, 4)
+
+
+def test_read_dotenv_var_handles_comments_and_spacing(tmp_path, monkeypatch) -> None:
+    from compiler.llm.llm_client import _read_dotenv_var
+
+    env_file = tmp_path / ".env"
+    env_file.write_text("# comment\nTEST_KEY = 'abc123'\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("TEST_KEY", raising=False)
+    assert _read_dotenv_var("TEST_KEY") == "abc123"
+
+
+def test_ensure_node_names_avoids_collisions() -> None:
+    from compiler.optimization.quantizer import _ensure_node_names
+
+    x_info = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 4])
+    y_info = helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 4])
+    n0 = helper.make_node("Relu", ["x"], ["h0"], name="")
+    n1 = helper.make_node("Relu", ["h0"], ["y"], name="Relu_0")
+    model = helper.make_model(helper.make_graph([n0, n1], "dup_names", [x_info], [y_info]))
+    assert _ensure_node_names(model) is True
+    names = [n.name for n in model.graph.node]
+    assert len(names) == len(set(names))
+
+
+def test_prompt_dict_zero_notes_omits_notes(tiny_path) -> None:
+    summary = summarize_graph(load_graph(tiny_path))
+    d = summary.prompt_dict(max_notes=0)
+    assert "notes" not in d
+    assert "_omitted_notes" not in d
