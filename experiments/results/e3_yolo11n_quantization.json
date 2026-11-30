@@ -3,12 +3,18 @@
     "precision": "fp32",
     "model_path": "experiments/models/yolo11n.onnx",
     "model_size_mb": 10.206,
+    "excluded_sensitive_nodes_count": 0,
+    "warmup": 5,
+    "iters": 25,
     "latency_ms": {
-      "mean": 141.35917855001026,
-      "p50": 135.90453100005107,
-      "p95": 198.86009400011062
+      "mean": 36.59939376011607,
+      "p50": 36.39530099826516,
+      "p95": 39.222933002747595,
+      "p99": 40.46705900327652,
+      "min": 35.226795997004956,
+      "max": 40.46705900327652
     },
-    "peak_rss_mb": 736.375,
+    "peak_rss_mb": 2506.07421875,
     "accuracy": {
       "map50": 0.6749543100648333,
       "map50_95": 0.5053236788663557,
@@ -18,32 +24,44 @@
   {
     "precision": "int8_dynamic",
     "model_path": "experiments/models/yolo11n_int8_dynamic.onnx",
-    "model_size_mb": 2.893,
+    "model_size_mb": 10.228,
+    "excluded_sensitive_nodes_count": 194,
+    "warmup": 5,
+    "iters": 25,
     "latency_ms": {
-      "mean": 110.00223780001761,
-      "p50": 85.6160840000939,
-      "p95": 255.1574910000909
+      "mean": 36.3979934398958,
+      "p50": 36.41119199892273,
+      "p95": 37.16702700330643,
+      "p99": 39.550868001242634,
+      "min": 35.06252200168092,
+      "max": 39.550868001242634
     },
-    "peak_rss_mb": 1004.4375,
+    "peak_rss_mb": 2506.07421875,
     "accuracy": {
-      "map50": 0.6227421539217224,
-      "map50_95": 0.4482813310943502,
+      "map50": 0.6749543100648333,
+      "map50_95": 0.5053236788663557,
       "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml"
     }
   },
   {
     "precision": "int8_static",
     "model_path": "experiments/models/yolo11n_int8_static.onnx",
-    "model_size_mb": 4.182,
+    "model_size_mb": 5.398,
+    "excluded_sensitive_nodes_count": 194,
+    "warmup": 5,
+    "iters": 25,
     "latency_ms": {
-      "mean": 88.21200125000814,
-      "p50": 84.99183999992965,
-      "p95": 107.32440300034796
+      "mean": 33.77807216005749,
+      "p50": 33.865868997963844,
+      "p95": 35.556501999963075,
+      "p99": 36.24467199915671,
+      "min": 30.539985000359593,
+      "max": 36.24467199915671
     },
-    "peak_rss_mb": 1035.4453125,
+    "peak_rss_mb": 2506.07421875,
     "accuracy": {
-      "map50": 0.0,
-      "map50_95": 0.0,
+      "map50": 0.6531493415355053,
+      "map50_95": 0.48287006041094793,
       "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml"
     }
   }

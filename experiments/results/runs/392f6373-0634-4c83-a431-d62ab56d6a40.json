@@ -1,0 +1,137 @@
+{
+  "backend": "ort_cpu",
+  "benchmark": {
+    "iters": 5,
+    "latency_ms": {
+      "max": 0.012167000022600405,
+      "mean": 0.01161719992524013,
+      "min": 0.011001000530086458,
+      "p50": 0.011624999388004653,
+      "p95": 0.012167000022600405,
+      "p99": 0.012167000022600405
+    },
+    "measured_at": "2026-11-29T15:08:06+00:00",
+    "peak_rss_mb": 80.390625,
+    "throughput_ips": 86079.26233819462,
+    "warmup": 2
+  },
+  "compile": {
+    "error": null,
+    "graph_opt": "disable",
+    "ms": 8.40815800074779,
+    "ok": true,
+    "passes": [],
+    "precision": "fp32",
+    "providers": [
+      "CPUExecutionProvider"
+    ]
+  },
+  "created_at": "2026-11-29T15:08:06+00:00",
+  "fidelity": {
+    "cosine_similarity": 1.0,
+    "mae": 0.0,
+    "max_abs_error": 0.0
+  },
+  "graph": {
+    "compute_profile": {
+      "depthwise_conv_flops_pct": 0.0,
+      "elemwise_pool_flops_pct": 7.99,
+      "flops_per_weight_byte": 2.86,
+      "matmul_gemm_flops_pct": 16.1,
+      "other_supported_flops_pct": 0.0,
+      "standard_conv_flops_pct": 75.91,
+      "unknown_shape_op_count": 0,
+      "unsupported_op_count": 1
+    },
+    "estimated_flops": 6408,
+    "has_dynamic_axes": false,
+    "initializer_bytes": 2240,
+    "inputs": [
+      {
+        "dtype": "float",
+        "name": "input",
+        "shape": [
+          1,
+          1,
+          8,
+          8
+        ]
+      }
+    ],
+    "ir_version": 8,
+    "max_intermediate_tensor_mb": 0.001,
+    "motifs": {
+      "conv_activation_adjacent": 1,
+      "conv_bn_adjacent": 0,
+      "depthwise_conv_count": 0,
+      "matmul_softmax_adjacent": 0,
+      "quant_sensitive_ops": {}
+    },
+    "node_count": 5,
+    "notes": [
+      "classifier head is Flatten+Gemm; Gemm K must match Flatten width",
+      "conv without BatchNormalization; BN fusion is not applicable",
+      "tiny parameter count; CPU latency is dominated by overhead"
+    ],
+    "op_counts": {
+      "Conv": 1,
+      "Flatten": 1,
+      "Gemm": 1,
+      "MaxPool": 1,
+      "Relu": 1
+    },
+    "opset": 13,
+    "outputs": [
+      {
+        "dtype": "float",
+        "name": "logits",
+        "shape": [
+          1,
+          8
+        ]
+      }
+    ],
+    "param_count": 560,
+    "producer": "llm-neural-compiler",
+    "sha256": "8d79544ac366391d697b561415ac234800f6861913b727b4c1bd4cf75afe6819",
+    "source": "/home/theatulgupta/LLM-Neural-Compiler/fixtures/tiny_cnn.onnx",
+    "topology": {
+      "max_parallel_width": 1,
+      "merge_node_count": 0,
+      "multi_consumer_tensors": 0
+    }
+  },
+  "host": {
+    "machine": "aarch64",
+    "nvidia": {
+      "detail": "no NVIDIA device: nvidia-smi not on PATH and /dev/nvidia0 missing (this host is aarch64 QEMU with a Virtio GPU)",
+      "present": false
+    },
+    "python": "3.12.3"
+  },
+  "model": {
+    "kind": "fixture",
+    "opset": 13,
+    "path": "/home/theatulgupta/LLM-Neural-Compiler/fixtures/tiny_cnn.onnx",
+    "sha256": "8d79544ac366391d697b561415ac234800f6861913b727b4c1bd4cf75afe6819"
+  },
+  "run_id": "392f6373-0634-4c83-a431-d62ab56d6a40",
+  "schema_version": 1,
+  "skip": null,
+  "strategy": {
+    "config": {
+      "enable_mem_pattern": true,
+      "execution_mode": "sequential",
+      "execution_provider": "CPUExecutionProvider",
+      "graph_optimization_level": "disable",
+      "inter_op_num_threads": 0,
+      "intra_op_num_threads": 0,
+      "precision": "fp32"
+    },
+    "fallback_triggered": false,
+    "passes": [],
+    "rationale": "caller override",
+    "source": "override",
+    "strategy": "baseline"
+  }
+}

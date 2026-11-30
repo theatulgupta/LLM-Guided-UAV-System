@@ -12,8 +12,8 @@
       },
       "evals": 12,
       "kind": "optuna_tpe",
-      "latency_ms": 21.637481999960073,
-      "regret": 0.0010151493321003014,
+      "latency_ms": 13.62951600094675,
+      "regret": 0.0,
       "search_time_s": 7.247471336999979
     },
     "heuristic": {
@@ -28,8 +28,8 @@
       },
       "evals": 1,
       "fidelity": null,
-      "latency_ms": 24.275833000046987,
-      "regret": 0.1230732206154119,
+      "latency_ms": 15.131842999835499,
+      "regret": 0.11022599766450923,
       "search_time_s": 1.1096531000000596
     },
     "llm_advisor": {
@@ -45,9 +45,14 @@
       "evals": 1,
       "fallback_triggered": false,
       "fidelity": null,
-      "latency_ms": 30.341784000029293,
-      "regret": 0.40370240131673824,
-      "search_time_s": 2.0173597250000057
+      "latency_ms": 17.367624001053628,
+      "llm_model": "gemini-flash-lite-latest",
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "regret": 0.2742656452252021,
+      "search_time_s": 1.718859392000013
     },
     "llm_multi_turn": {
       "config": {
@@ -61,23 +66,28 @@
       },
       "evals": 3,
       "fidelity": null,
-      "latency_ms": 30.341784000029293,
-      "regret": 0.40370240131673824,
-      "search_time_s": 4.170258647000082
+      "latency_ms": 17.367624001053628,
+      "llm_model": "gemini-flash-lite-latest",
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "regret": 0.2742656452252021,
+      "search_time_s": 4.870965655998589
     },
     "oracle": {
       "config": {
-        "enable_mem_pattern": true,
+        "enable_mem_pattern": false,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "basic",
+        "graph_optimization_level": "extended",
         "inter_op_num_threads": 2,
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
       "evals": 256,
       "fidelity": null,
-      "latency_ms": 21.615538999981254,
+      "latency_ms": 13.62951600094675,
       "regret": 0.0,
       "search_time_s": 316.81723729199996
     },
@@ -93,8 +103,8 @@
       },
       "evals": 1,
       "fidelity": null,
-      "latency_ms": 29.462233000003835,
-      "regret": 0.3630117204123101,
+      "latency_ms": 23.736179999104934,
+      "regret": 0.7415277253760252,
       "search_time_s": 1.1789669899999353
     },
     "random_search": {
@@ -109,8 +119,8 @@
       },
       "evals": 12,
       "fidelity": null,
-      "latency_ms": 23.082491000081973,
-      "regret": 0.06786562204634318,
+      "latency_ms": 18.729496998275863,
+      "regret": 0.37418650794165037,
       "search_time_s": 3.721482640999966
     }
   },

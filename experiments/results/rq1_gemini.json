@@ -1,0 +1,520 @@
+[
+  {
+    "model": "fixtures/tiny_cnn.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 2,
+        "precision": "fp32"
+      },
+      "decision_ms": 1168.5264500010817,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "strategy": "ort_basic"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 2,
+        "precision": "fp32"
+      },
+      "decision_ms": 1585.4696309979772,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "strategy": "ort_basic"
+    }
+  },
+  {
+    "model": "experiments/models/mobilenet_v2.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 1098.5048259972245,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "strategy": "ort_basic"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 1112.7647210014402,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "strategy": "ort_basic"
+    }
+  },
+  {
+    "model": "experiments/models/mobilenet_v3_small.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 1105.4665180017764,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "strategy": "ort_basic"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "extended",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 1046.5521690020978,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer"
+      ],
+      "strategy": "ort_extended"
+    }
+  },
+  {
+    "model": "experiments/models/resnet18.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "extended",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 1086.4997659991786,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "strategy": "ort_extended"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "extended",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 1096.897692001221,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "fuse_bn_into_conv"
+      ],
+      "strategy": "ort_extended"
+    }
+  },
+  {
+    "model": "experiments/models/efficientnet_b0.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 1474.6327080029005,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "fuse_bn_into_conv"
+      ],
+      "strategy": "ort_basic"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "int8_dynamic"
+      },
+      "decision_ms": 1022.8262069977063,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "strategy": "ort_basic"
+    }
+  },
+  {
+    "model": "experiments/models/shufflenet_v2_x1_0.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 998.4536140000273,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "strategy": "ort_basic"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 992.2800310014281,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "strategy": "ort_basic"
+    }
+  },
+  {
+    "model": "experiments/models/yolov8n.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "extended",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 1025.8557769993786,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "strategy": "ort_extended"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "extended",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 1201.9300639985886,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "strategy": "ort_extended"
+    }
+  },
+  {
+    "model": "experiments/models/yolo11n.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 1016.7178279989457,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "strategy": "ort_basic"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "int8_dynamic"
+      },
+      "decision_ms": 976.9981930003269,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "strategy": "ort_basic"
+    }
+  },
+  {
+    "model": "experiments/models/yolo12n.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 7373.097309999139,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "strategy": "ort_basic"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "int8_dynamic"
+      },
+      "decision_ms": 38552.50976200114,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "strategy": "ort_basic"
+    }
+  },
+  {
+    "model": "experiments/models/yolo26n.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "int8_dynamic"
+      },
+      "decision_ms": 1631.0132109974802,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "strategy": "ort_basic"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "int8_dynamic"
+      },
+      "decision_ms": 1195.1274070015643,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "strategy": "ort_basic"
+    }
+  },
+  {
+    "model": "experiments/models/swin_t.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "fp32"
+      },
+      "decision_ms": 1328.8644749991363,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "strategy": "ort_basic"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "int8_dynamic"
+      },
+      "decision_ms": 1133.447519998299,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "strategy": "ort_basic"
+    }
+  },
+  {
+    "model": "experiments/models/vit_b_16.onnx",
+    "structured_api": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "int8_dynamic"
+      },
+      "decision_ms": 2229.48301499855,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "strategy": "ort_basic"
+    },
+    "unconstrained": {
+      "attempts": 1,
+      "config": {
+        "enable_mem_pattern": true,
+        "execution_mode": "sequential",
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
+        "intra_op_num_threads": 4,
+        "precision": "int8_dynamic"
+      },
+      "decision_ms": 1604.871594998258,
+      "first_try_valid": true,
+      "ok": true,
+      "passes": [
+        "onnx_shape_infer",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "strategy": "ort_basic"
+    }
+  }
+]

@@ -108,9 +108,29 @@ def _history_config_key(rec: dict[str, Any]) -> str:
     return str(strat.get("strategy") or "unknown")
 
 
-def _rank_latency(item: dict[str, Any]) -> float:
+def _history_status(item: dict[str, Any]) -> tuple[bool, bool, list[str]]:
+    """Return (eligible_for_best, is_verified, violations) for a history record."""
     comp = item.get("compile") or {}
+    constraints = item.get("constraints") if isinstance(item.get("constraints"), dict) else {}
+    violations = list(constraints.get("violations") or [])
+    enforced = bool(constraints.get("enforced"))
+
     if not comp.get("ok"):
+        return False, enforced, violations or ["compile_failed"]
+    if item.get("fidelity_error"):
+        return False, enforced, violations or ["fidelity_failed"]
+    if enforced:
+        if item.get("constraint_ok") is False or constraints.get("ok") is False:
+            return False, True, violations or ["constraint_violation"]
+        if item.get("fidelity") is None:
+            return False, True, violations or ["fidelity_unavailable"]
+        return True, True, []
+    return True, False, []
+
+
+def _rank_latency(item: dict[str, Any]) -> float:
+    eligible, _, _ = _history_status(item)
+    if not eligible:
         return float("inf")
     lat = (item.get("benchmark") or {}).get("latency_ms") or {}
     val = lat.get("p95") if lat.get("p95") is not None else lat.get("mean")
@@ -199,7 +219,13 @@ def format_history_feedback(
 
     best_key: str | None = None
     best_lat = float("inf")
+    verified_exists = any(_history_status(rec)[0] and _history_status(rec)[1] for rec in selected)
     for rec in selected:
+        eligible, verified, _ = _history_status(rec)
+        if not eligible:
+            continue
+        if verified_exists and not verified:
+            continue
         rlat = _rank_latency(rec)
         if rlat < best_lat:
             best_lat = rlat
@@ -216,7 +242,15 @@ def format_history_feedback(
         fid = rec.get("fidelity") or {}
         cfg = strat.get("config")
         cfg_str = json.dumps(cfg, separators=(",", ":"), sort_keys=True) if isinstance(cfg, dict) else str(cfg)
-        tag = " [BEST]" if (best_key is not None and _history_config_key(rec) == best_key) else ""
+        eligible, verified, violations = _history_status(rec)
+        if not eligible:
+            tag = f" [VIOLATION: {','.join(violations)}]"
+        elif best_key is not None and _history_config_key(rec) == best_key:
+            tag = " [BEST]"
+        elif not verified:
+            tag = " [UNVERIFIED]"
+        else:
+            tag = ""
         lines.append(
             f"- strategy={strat.get('strategy')} config={cfg_str} "
             f"compile_ok={comp.get('ok')} mean_ms={_fmt_num(lat.get('mean'), 2)} "

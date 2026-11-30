@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 
@@ -15,16 +17,29 @@ def compare_outputs(
         raise ValueError(
             f"output tensor count mismatch: baseline={len(baseline_outputs)} candidate={len(candidate_outputs)}"
         )
+    if not baseline_outputs:
+        raise ValueError("output tensor list must be non-empty")
 
-    base_flat = np.concatenate([np.asarray(arr, dtype=np.float64).ravel() for arr in baseline_outputs])
-    cand_flat = np.concatenate([np.asarray(arr, dtype=np.float64).ravel() for arr in candidate_outputs])
+    base_parts: list[np.ndarray] = []
+    cand_parts: list[np.ndarray] = []
+    for idx, (b_arr, c_arr) in enumerate(zip(baseline_outputs, candidate_outputs, strict=True)):
+        b_np = np.asarray(b_arr, dtype=np.float64)
+        c_np = np.asarray(c_arr, dtype=np.float64)
+        if b_np.shape != c_np.shape:
+            raise ValueError(f"output[{idx}] shape mismatch: baseline={b_np.shape} candidate={c_np.shape}")
+        if b_np.size == 0:
+            raise ValueError(f"output[{idx}] tensor is empty")
+        if not np.all(np.isfinite(b_np)) or not np.all(np.isfinite(c_np)):
+            raise ValueError(f"output[{idx}] contains non-finite values")
+        base_parts.append(b_np.ravel())
+        cand_parts.append(c_np.ravel())
 
-    if base_flat.shape != cand_flat.shape:
-        raise ValueError(f"output shape mismatch: baseline={base_flat.shape} candidate={cand_flat.shape}")
+    base_flat = np.concatenate(base_parts)
+    cand_flat = np.concatenate(cand_parts)
 
     diff = np.abs(base_flat - cand_flat)
-    mae = float(np.mean(diff)) if diff.size else 0.0
-    max_abs = float(np.max(diff)) if diff.size else 0.0
+    mae = float(np.mean(diff))
+    max_abs = float(np.max(diff))
 
     denom = float(np.linalg.norm(base_flat) * np.linalg.norm(cand_flat))
     if denom == 0.0:
@@ -36,6 +51,40 @@ def compare_outputs(
         "mae": mae,
         "max_abs_error": max_abs,
         "cosine_similarity": cosine_sim,
+    }
+
+
+def compare_outputs_multi(
+    reference_outputs_list: list[list[np.ndarray]],
+    candidate_outputs_list: list[list[np.ndarray]],
+) -> dict[str, Any]:
+    """Aggregate cosine similarity, MAE, and max abs error across multiple samples."""
+
+    if not reference_outputs_list or len(reference_outputs_list) != len(candidate_outputs_list):
+        raise ValueError(
+            f"sample count mismatch or empty: ref={len(reference_outputs_list)} cand={len(candidate_outputs_list)}"
+        )
+
+    cos_vals: list[float] = []
+    mae_vals: list[float] = []
+    max_abs_vals: list[float] = []
+
+    for ref_outs, cand_outs in zip(reference_outputs_list, candidate_outputs_list, strict=True):
+        res = compare_outputs(ref_outs, cand_outs)
+        cos_vals.append(res["cosine_similarity"])
+        mae_vals.append(res["mae"])
+        max_abs_vals.append(res["max_abs_error"])
+
+    mean_cos = float(sum(cos_vals) / len(cos_vals))
+    mean_mae = float(sum(mae_vals) / len(mae_vals))
+    return {
+        "samples": len(cos_vals),
+        "cosine_similarity": mean_cos,
+        "mean_cosine_similarity": mean_cos,
+        "min_cosine_similarity": float(min(cos_vals)),
+        "mae": mean_mae,
+        "mean_mae": mean_mae,
+        "max_abs_error": float(max(max_abs_vals)),
     }
 
 

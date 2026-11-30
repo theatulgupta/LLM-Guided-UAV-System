@@ -12,8 +12,8 @@
       },
       "evals": 12,
       "kind": "optuna_tpe",
-      "latency_ms": 48.759398000129295,
-      "regret": 0.26275402489969424,
+      "latency_ms": 51.5998139999283,
+      "regret": 0.562136851090105,
       "search_time_s": 0.045665475000078004
     },
     "heuristic": {
@@ -32,8 +32,8 @@
         "mae": 8.118092219710621e-07,
         "max_abs_error": 0.0004119873046875
       },
-      "latency_ms": 65.32868299973416,
-      "regret": 0.6918596369686884,
+      "latency_ms": 38.47837600187631,
+      "regret": 0.16489739910139306,
       "search_time_s": 1.441690145999928
     },
     "llm_advisor": {
@@ -41,49 +41,59 @@
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "extended",
+        "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
-        "precision": "fp32"
+        "precision": "int8_dynamic"
       },
       "evals": 1,
       "fallback_triggered": false,
       "fidelity": {
-        "cosine_similarity": 0.9999999999999871,
-        "mae": 1.1359721151879585e-06,
-        "max_abs_error": 0.00048828125
+        "cosine_similarity": 0.9999999999999867,
+        "mae": 1.1305661360963403e-06,
+        "max_abs_error": 0.00054931640625
       },
-      "latency_ms": 72.0902009998099,
-      "regret": 0.8669670915152915,
-      "search_time_s": 2.52546176199985
+      "latency_ms": 33.861050997074926,
+      "llm_model": "gemini-flash-lite-latest",
+      "passes": [
+        "onnx_shape_infer",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "regret": 0.025112136629903057,
+      "search_time_s": 2.553599163002218
     },
     "llm_multi_turn": {
       "config": {
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "all",
+        "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "int8_dynamic"
       },
       "evals": 3,
       "fidelity": {
-        "cosine_similarity": 0.9971593421436783,
-        "mae": 0.4004221857348014,
-        "max_abs_error": 337.68743896484375
+        "cosine_similarity": 0.9999999999999871,
+        "mae": 1.1359721151879585e-06,
+        "max_abs_error": 0.00048828125
       },
-      "latency_ms": 55.8694880000985,
-      "regret": 0.446888676538264,
-      "search_time_s": 5.094898124999872
+      "latency_ms": 33.861050997074926,
+      "llm_model": "gemini-flash-lite-latest",
+      "passes": [
+        "onnx_shape_infer",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "regret": 0.025112136629903057,
+      "search_time_s": 26.617869061999954
     },
     "oracle": {
       "config": {
-        "enable_mem_pattern": false,
+        "enable_mem_pattern": true,
         "execution_mode": "parallel",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "extended",
-        "inter_op_num_threads": 2,
+        "graph_optimization_level": "all",
+        "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "int8_dynamic"
       },
@@ -93,7 +103,7 @@
         "mae": 0.4004221857348014,
         "max_abs_error": 337.68743896484375
       },
-      "latency_ms": 38.61353600041184,
+      "latency_ms": 33.03155799949309,
       "regret": 0.0,
       "search_time_s": 522.2338388590001
     },
@@ -113,8 +123,8 @@
         "mae": 8.095834243730083e-07,
         "max_abs_error": 0.0003814697265625
       },
-      "latency_ms": 95.2043029997185,
-      "regret": 1.4655681105895888,
+      "latency_ms": 39.61926400006632,
+      "regret": 0.1994367326141362,
       "search_time_s": 1.5152080869997917
     },
     "random_search": {
@@ -133,8 +143,8 @@
         "mae": 0.4004221857348014,
         "max_abs_error": 337.68743896484375
       },
-      "latency_ms": 39.28287899998395,
-      "regret": 0.017334413495955665,
+      "latency_ms": 33.03155799949309,
+      "regret": 0.0,
       "search_time_s": 0.0001320559999840043
     }
   },

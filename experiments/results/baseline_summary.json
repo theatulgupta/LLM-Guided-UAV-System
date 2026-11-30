@@ -22,18 +22,22 @@
     "platform": {
       "machine": "aarch64",
       "python": "3.12.3",
-      "release": "7.0.0-31-generic",
+      "release": "7.0.0-44-generic",
       "system": "Linux"
     },
     "px4": {
-      "build_exists": false,
-      "px4_bin": null,
-      "script_path_exists": false,
+      "build_dir": "/home/theatulgupta/PX4-Autopilot/build/px4_sitl_default",
+      "build_exists": true,
+      "legacy_third_party_exists": false,
+      "legacy_third_party_tree": "/home/theatulgupta/LLM-Neural-Compiler/third_party/PX4-Autopilot",
+      "px4_bin": "/home/theatulgupta/PX4-Autopilot/build/px4_sitl_default/bin/px4",
       "tree": "/home/theatulgupta/PX4-Autopilot",
       "tree_exists": true
     },
     "ros2": {
       "distro": "jazzy",
+      "llm_uav_core_built": true,
+      "llm_uav_core_setup": "/home/theatulgupta/LLM-Neural-Compiler/ros2_ws/install/setup.bash",
       "probe": {
         "cmd": [
           "ros2",
@@ -44,37 +48,63 @@
         "stderr_head": "",
         "stdout_head": "usage: ros2 [-h] [--use-python-default-buffering]\n            Call `ros2 <command> -h` for more detailed usage. ...\n\nros2 is an extensible command-line tool for ROS 2.\n\noptions:\n  -h, --help            show this help message and exit\n  --use-python-default-buffering\n                        Do not force line buffering in stdout and instead use\n                        the python default buffering, which might be affected\n                        by PYTHONUNBUFFERED/-u and depends on whatever stdout\n                        is interactive or not\n\nCommands:\n  action     Various action related sub-commands\n  bag        Various rosbag related sub-commands\n  component  Various component related sub-commands\n  daemon     Various daemon related sub-commands\n  doctor     Check ROS setup and other potential issues\n  interface  Show information about ROS interfaces\n  launch     Run a launch file\n  lifecycle  Various lifecycle related sub-commands\n  multicast  Various multicast related sub-commands\n  node       Various node related sub-commands\n  param      Various param related sub-commands\n  pkg        Various package related sub-commands\n  plugin     Various plugin related sub-commands\n  run        Run a package specific executable\n  security   Various security related sub-commands\n  service    Various service related sub-commands\n  topic      Various topic related sub-commands\n  wtf        Use `wtf` as alias to `doctor`\n\n  Call `ros2 <command> -h` for more detailed usage."
       },
+      "px4_msgs_present": true,
+      "px4_msgs_setup": "/home/theatulgupta/ros2_px4_ws/install/setup.bash",
       "ros2_bin": "/opt/ros/jazzy/bin/ros2"
+    },
+    "uxrce_agent": {
+      "bin": "/home/theatulgupta/px4_ros_uxrce_dds_ws/install/microxrcedds_agent/bin/MicroXRCEAgent",
+      "present": false
     }
   },
   "runs": [
     {
       "backend": "ort_cpu",
       "benchmark": {
-        "iters": 50,
+        "iters": 5,
         "latency_ms": {
-          "max": 0.006875000053696567,
-          "mean": 0.005466579991662002,
-          "min": 0.004999999873689376,
-          "p50": 0.005375000000640284,
-          "p95": 0.006125000027168426
+          "max": 0.012167000022600405,
+          "mean": 0.01161719992524013,
+          "min": 0.011001000530086458,
+          "p50": 0.011624999388004653,
+          "p95": 0.012167000022600405,
+          "p99": 0.012167000022600405
         },
-        "measured_at": "2026-09-16T16:37:34.522494+00:00",
-        "throughput_ips": 182929.7296527752,
-        "warmup": 10
+        "measured_at": "2026-11-29T15:08:06+00:00",
+        "peak_rss_mb": 80.390625,
+        "throughput_ips": 86079.26233819462,
+        "warmup": 2
       },
       "compile": {
         "error": null,
         "graph_opt": "disable",
-        "ms": 10.085256000138543,
+        "ms": 8.40815800074779,
         "ok": true,
+        "passes": [],
+        "precision": "fp32",
         "providers": [
           "CPUExecutionProvider"
         ]
       },
-      "created_at": "2026-09-16T16:37:34.511995+00:00",
+      "created_at": "2026-11-29T15:08:06+00:00",
+      "fidelity": {
+        "cosine_similarity": 1.0,
+        "mae": 0.0,
+        "max_abs_error": 0.0
+      },
       "graph": {
-        "estimated_flops": 5632,
+        "compute_profile": {
+          "depthwise_conv_flops_pct": 0.0,
+          "elemwise_pool_flops_pct": 7.99,
+          "flops_per_weight_byte": 2.86,
+          "matmul_gemm_flops_pct": 16.1,
+          "other_supported_flops_pct": 0.0,
+          "standard_conv_flops_pct": 75.91,
+          "unknown_shape_op_count": 0,
+          "unsupported_op_count": 1
+        },
+        "estimated_flops": 6408,
+        "has_dynamic_axes": false,
         "initializer_bytes": 2240,
         "inputs": [
           {
@@ -89,6 +119,14 @@
           }
         ],
         "ir_version": 8,
+        "max_intermediate_tensor_mb": 0.001,
+        "motifs": {
+          "conv_activation_adjacent": 1,
+          "conv_bn_adjacent": 0,
+          "depthwise_conv_count": 0,
+          "matmul_softmax_adjacent": 0,
+          "quant_sensitive_ops": {}
+        },
         "node_count": 5,
         "notes": [
           "classifier head is Flatten+Gemm; Gemm K must match Flatten width",
@@ -116,7 +154,12 @@
         "param_count": 560,
         "producer": "llm-neural-compiler",
         "sha256": "8d79544ac366391d697b561415ac234800f6861913b727b4c1bd4cf75afe6819",
-        "source": "/home/theatulgupta/LLM-Neural-Compiler/fixtures/tiny_cnn.onnx"
+        "source": "/home/theatulgupta/LLM-Neural-Compiler/fixtures/tiny_cnn.onnx",
+        "topology": {
+          "max_parallel_width": 1,
+          "merge_node_count": 0,
+          "multi_consumer_tensors": 0
+        }
       },
       "host": {
         "machine": "aarch64",
@@ -132,10 +175,21 @@
         "path": "/home/theatulgupta/LLM-Neural-Compiler/fixtures/tiny_cnn.onnx",
         "sha256": "8d79544ac366391d697b561415ac234800f6861913b727b4c1bd4cf75afe6819"
       },
-      "run_id": "caff3dee-66bd-496b-986e-ae5f8488407a",
+      "run_id": "392f6373-0634-4c83-a431-d62ab56d6a40",
       "schema_version": 1,
       "skip": null,
       "strategy": {
+        "config": {
+          "enable_mem_pattern": true,
+          "execution_mode": "sequential",
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "disable",
+          "inter_op_num_threads": 0,
+          "intra_op_num_threads": 0,
+          "precision": "fp32"
+        },
+        "fallback_triggered": false,
+        "passes": [],
         "rationale": "caller override",
         "source": "override",
         "strategy": "baseline"
@@ -149,12 +203,12 @@
         "ms": null,
         "ok": false
       },
-      "created_at": "2026-09-16T16:37:34.523192+00:00",
+      "created_at": "2026-11-29T15:08:06+00:00",
       "model": {
         "kind": "fixture",
         "path": "/home/theatulgupta/LLM-Neural-Compiler/fixtures/tiny_cnn.onnx"
       },
-      "run_id": "e686b8f0-48aa-4137-88f4-2a856a627001",
+      "run_id": "6654a778-bf08-4c4b-b6f2-a62c7a412e80",
       "schema_version": 1,
       "skip": {
         "backend": "tensorrt",
@@ -164,30 +218,52 @@
     {
       "backend": "ort_cpu",
       "benchmark": {
-        "iters": 25,
+        "iters": 5,
         "latency_ms": {
-          "max": 143.31856100011464,
-          "mean": 66.24596092000502,
-          "min": 51.30568499998844,
-          "p50": 60.96894600000269,
-          "p95": 92.97961100014618
+          "max": 40.680377000171575,
+          "mean": 39.63419879983121,
+          "min": 38.76097299871617,
+          "p50": 39.227541999935056,
+          "p95": 40.680377000171575,
+          "p99": 40.680377000171575
         },
-        "measured_at": "2026-09-16T16:37:37.002640+00:00",
-        "throughput_ips": 15.095259939055682,
-        "warmup": 5
+        "measured_at": "2026-11-29T15:08:07+00:00",
+        "peak_rss_mb": 257.53515625,
+        "throughput_ips": 25.230735836251057,
+        "warmup": 3
       },
       "compile": {
         "error": null,
         "graph_opt": "extended",
-        "ms": 85.03508500007229,
+        "ms": 123.21182300001965,
         "ok": true,
+        "passes": [
+          "onnx_shape_infer"
+        ],
+        "precision": "fp32",
         "providers": [
           "CPUExecutionProvider"
         ]
       },
-      "created_at": "2026-09-16T16:37:34.932279+00:00",
+      "created_at": "2026-11-29T15:08:06+00:00",
+      "fidelity": {
+        "cosine_similarity": 1.0,
+        "mae": 0.0,
+        "max_abs_error": 0.0
+      },
       "graph": {
-        "estimated_flops": 6292352,
+        "compute_profile": {
+          "depthwise_conv_flops_pct": 0.0,
+          "elemwise_pool_flops_pct": 0.38,
+          "flops_per_weight_byte": 697.61,
+          "matmul_gemm_flops_pct": 0.0,
+          "other_supported_flops_pct": 0.03,
+          "standard_conv_flops_pct": 99.59,
+          "unknown_shape_op_count": 0,
+          "unsupported_op_count": 64
+        },
+        "estimated_flops": 8795253604,
+        "has_dynamic_axes": false,
         "initializer_bytes": 12607616,
         "inputs": [
           {
@@ -201,10 +277,23 @@
             ]
           }
         ],
-        "ir_version": 7,
+        "ir_version": 8,
+        "max_intermediate_tensor_mb": 6.25,
+        "motifs": {
+          "conv_activation_adjacent": 57,
+          "conv_bn_adjacent": 0,
+          "depthwise_conv_count": 0,
+          "matmul_softmax_adjacent": 0,
+          "quant_sensitive_ops": {
+            "Resize": 2,
+            "Sigmoid": 58,
+            "Softmax": 1
+          }
+        },
         "node_count": 263,
         "notes": [
-          "conv without BatchNormalization; BN fusion is not applicable"
+          "conv without BatchNormalization; BN fusion is not applicable",
+          "multi-branch DAG structure detected"
         ],
         "op_counts": {
           "Add": 9,
@@ -225,7 +314,7 @@
           "Sub": 2,
           "Transpose": 1
         },
-        "opset": 13,
+        "opset": 17,
         "outputs": [
           {
             "dtype": "float",
@@ -239,8 +328,13 @@
         ],
         "param_count": 3151904,
         "producer": "pytorch",
-        "sha256": "1d883eedafc9024446074d0b642ef8220a0466e3eb27267888c060c5df7a2e87",
-        "source": "/home/theatulgupta/LLM-Neural-Compiler/experiments/models/yolov8n.onnx"
+        "sha256": "d380914ece9e82dcfb9f0428851db868012f945e3a3ff5c321e596bc5c2b0d5f",
+        "source": "/home/theatulgupta/LLM-Neural-Compiler/experiments/models/yolov8n.onnx",
+        "topology": {
+          "max_parallel_width": 25,
+          "merge_node_count": 26,
+          "multi_consumer_tensors": 86
+        }
       },
       "host": {
         "machine": "aarch64",
@@ -252,14 +346,27 @@
       },
       "model": {
         "kind": "yolov8n",
-        "opset": 13,
+        "opset": 17,
         "path": "/home/theatulgupta/LLM-Neural-Compiler/experiments/models/yolov8n.onnx",
-        "sha256": "1d883eedafc9024446074d0b642ef8220a0466e3eb27267888c060c5df7a2e87"
+        "sha256": "d380914ece9e82dcfb9f0428851db868012f945e3a3ff5c321e596bc5c2b0d5f"
       },
-      "run_id": "cba2f41f-7674-4ccb-b08b-607b5b3f0894",
+      "run_id": "81baf0f3-77fb-4eef-9d5f-add2f4156116",
       "schema_version": 1,
       "skip": null,
       "strategy": {
+        "config": {
+          "enable_mem_pattern": true,
+          "execution_mode": "sequential",
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "extended",
+          "inter_op_num_threads": 0,
+          "intra_op_num_threads": 0,
+          "precision": "fp32"
+        },
+        "fallback_triggered": false,
+        "passes": [
+          "onnx_shape_infer"
+        ],
         "rationale": "caller override",
         "source": "override",
         "strategy": "ort_extended"

@@ -12,8 +12,8 @@
       },
       "evals": 12,
       "kind": "optuna_tpe",
-      "latency_ms": 40.4855309998311,
-      "regret": 0.20805368706213626,
+      "latency_ms": 28.738130000419915,
+      "regret": 0.010922152178788681,
       "search_time_s": 0.04505805600001622
     },
     "heuristic": {
@@ -32,8 +32,8 @@
         "mae": 8.459855504587394e-07,
         "max_abs_error": 0.00030517578125
       },
-      "latency_ms": 59.42264699979205,
-      "regret": 0.7731210640016073,
+      "latency_ms": 33.27884099780931,
+      "regret": 0.17065089353515775,
       "search_time_s": 1.407204565000029
     },
     "llm_advisor": {
@@ -44,7 +44,7 @@
         "graph_optimization_level": "extended",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
-        "precision": "fp32"
+        "precision": "int8_dynamic"
       },
       "evals": 1,
       "fallback_triggered": false,
@@ -53,9 +53,15 @@
         "mae": 1.0702114915496367e-06,
         "max_abs_error": 0.000732421875
       },
-      "latency_ms": 58.09052399990833,
-      "regret": 0.7333716507695932,
-      "search_time_s": 2.324028064000231
+      "latency_ms": 28.928718998940894,
+      "llm_model": "gemini-flash-lite-latest",
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "regret": 0.01762650770100302,
+      "search_time_s": 3.0472895890015934
     },
     "llm_multi_turn": {
       "config": {
@@ -65,7 +71,7 @@
         "graph_optimization_level": "extended",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
-        "precision": "fp32"
+        "precision": "int8_dynamic"
       },
       "evals": 3,
       "fidelity": {
@@ -73,9 +79,15 @@
         "mae": 1.0702114915496367e-06,
         "max_abs_error": 0.000732421875
       },
-      "latency_ms": 58.09052399990833,
-      "regret": 0.7333716507695932,
-      "search_time_s": 4.665248538000014
+      "latency_ms": 28.928718998940894,
+      "llm_model": "gemini-flash-lite-latest",
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes",
+        "exclude_sensitive_quant_nodes"
+      ],
+      "regret": 0.01762650770100302,
+      "search_time_s": 8.012480774003052
     },
     "oracle": {
       "config": {
@@ -93,7 +105,7 @@
         "mae": 0.21405129549332183,
         "max_abs_error": 76.620849609375
       },
-      "latency_ms": 33.51302300006864,
+      "latency_ms": 28.427639001165517,
       "regret": 0.0,
       "search_time_s": 484.3630297200002
     },
@@ -113,8 +125,8 @@
         "mae": 8.348092149579876e-07,
         "max_abs_error": 0.0003662109375
       },
-      "latency_ms": 62.37351900017529,
-      "regret": 0.8611725656634299,
+      "latency_ms": 31.871600996964844,
+      "regret": 0.12114836535169617,
       "search_time_s": 1.500878332999946
     },
     "random_search": {
@@ -133,8 +145,8 @@
         "mae": 0.21405129549332183,
         "max_abs_error": 76.620849609375
       },
-      "latency_ms": 40.96383699970829,
-      "regret": 0.22232592982209895,
+      "latency_ms": 28.45876799983671,
+      "regret": 0.0010950258187082088,
       "search_time_s": 0.0003938479999305855
     }
   },

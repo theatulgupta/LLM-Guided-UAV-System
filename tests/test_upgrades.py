@@ -609,3 +609,146 @@ def test_prompt_dict_zero_notes_omits_notes(tiny_path) -> None:
     d = summary.prompt_dict(max_notes=0)
     assert "notes" not in d
     assert "_omitted_notes" not in d
+
+
+def test_compare_outputs_multi_and_edge_cases() -> None:
+    from compiler.evaluation.fidelity import compare_outputs_multi
+
+    ref = [
+        [np.array([[1.0, 0.0]], dtype=np.float32)],
+        [np.array([[0.0, 2.0]], dtype=np.float32)],
+    ]
+    cand = [
+        [np.array([[1.0, 0.0]], dtype=np.float32)],
+        [np.array([[0.0, 1.0]], dtype=np.float32)],
+    ]
+    res = compare_outputs_multi(ref, cand)
+    assert res["samples"] == 2
+    assert res["mean_cosine_similarity"] == pytest.approx(1.0)
+    assert res["min_cosine_similarity"] == pytest.approx(1.0)
+    assert res["mean_mae"] == pytest.approx(0.25)
+    assert res["max_abs_error"] == pytest.approx(1.0)
+
+    # Zero-norm equal -> cosine 1.0; zero-norm unequal -> cosine 0.0
+    z_eq = compare_outputs_multi([[np.zeros((2,), dtype=np.float32)]], [[np.zeros((2,), dtype=np.float32)]])
+    assert z_eq["cosine_similarity"] == 1.0
+    z_ne = compare_outputs_multi([[np.zeros((2,), dtype=np.float32)]], [[np.ones((2,), dtype=np.float32)]])
+    assert z_ne["cosine_similarity"] == 0.0
+
+    # Empty, mismatched shapes, and non-finite must raise ValueError
+    with pytest.raises(ValueError):
+        compare_outputs_multi([[np.array([], dtype=np.float32)]], [[np.array([], dtype=np.float32)]])
+    with pytest.raises(ValueError):
+        compare_outputs_multi([[np.ones((2,), dtype=np.float32)]], [[np.ones((3,), dtype=np.float32)]])
+    with pytest.raises(ValueError):
+        compare_outputs_multi([[np.array([np.nan], dtype=np.float32)]], [[np.array([1.0], dtype=np.float32)]])
+
+
+def test_evaluate_constraints_all_cases() -> None:
+    from compiler.pipeline import evaluate_constraints
+
+    ok_fid = {"min_cosine_similarity": 0.995, "cosine_similarity": 0.998}
+    low_fid = {"min_cosine_similarity": 0.95, "cosine_similarity": 0.97}
+
+    c_pass = evaluate_constraints(compile_ok=True, p95_latency_ms=20.0, fidelity=ok_fid, max_latency_ms=80.0, enforce_constraints=True)
+    assert c_pass["ok"] is True and c_pass["violations"] == []
+
+    c_low_fid = evaluate_constraints(compile_ok=True, p95_latency_ms=20.0, fidelity=low_fid, max_latency_ms=80.0, enforce_constraints=True)
+    assert c_low_fid["ok"] is False and "min_cosine_similarity_not_met" in c_low_fid["violations"]
+
+    c_slow = evaluate_constraints(compile_ok=True, p95_latency_ms=95.0, fidelity=ok_fid, max_latency_ms=80.0, enforce_constraints=True)
+    assert c_slow["ok"] is False and "max_latency_ms_exceeded" in c_slow["violations"]
+
+    c_no_fid = evaluate_constraints(compile_ok=True, p95_latency_ms=20.0, fidelity=None, fidelity_checked=True, max_latency_ms=80.0, enforce_constraints=True)
+    assert c_no_fid["ok"] is False and "fidelity_unavailable" in c_no_fid["violations"]
+
+    c_fail_comp = evaluate_constraints(compile_ok=False, p95_latency_ms=None, fidelity=None, max_latency_ms=80.0, enforce_constraints=True)
+    assert c_fail_comp["ok"] is False
+    assert {"compile_failed", "inference_unavailable", "fidelity_unavailable"}.issubset(set(c_fail_comp["violations"]))
+
+    c_both_bad = evaluate_constraints(compile_ok=True, p95_latency_ms=100.0, fidelity=low_fid, max_latency_ms=80.0, enforce_constraints=True)
+    assert c_both_bad["ok"] is False and len(c_both_bad["violations"]) == 2
+
+    c_disabled = evaluate_constraints(compile_ok=True, p95_latency_ms=100.0, fidelity=low_fid, max_latency_ms=80.0, enforce_constraints=False)
+    assert c_disabled["enforced"] is False and c_disabled["ok"] is None and c_disabled["violations"] == []
+
+
+def test_history_feedback_violation_and_filtering() -> None:
+    from compiler.llm.prompts import format_history_feedback
+
+    records = [
+        {
+            "model": {"sha256": "aaa"},
+            "strategy": {"strategy": "ort_all", "config": {"precision": "int8_static"}},
+            "compile": {"ok": True},
+            "benchmark": {"latency_ms": {"mean": 10.0, "p95": 11.0}},
+            "fidelity": {"cosine_similarity": 0.80},
+            "constraints": {"enforced": True, "ok": False, "violations": ["min_cosine_similarity_not_met"]},
+            "constraint_ok": False,
+        },
+        {
+            "model": {"sha256": "aaa"},
+            "strategy": {"strategy": "ort_basic", "config": {"precision": "fp32"}},
+            "compile": {"ok": True},
+            "benchmark": {"latency_ms": {"mean": 15.0, "p95": 16.0}},
+            "fidelity": {"cosine_similarity": 0.9999},
+            "constraints": {"enforced": True, "ok": True, "violations": []},
+            "constraint_ok": True,
+        },
+        {
+            "model": {"sha256": "bbb"},
+            "strategy": {"strategy": "baseline", "config": {"precision": "fp32"}},
+            "compile": {"ok": True},
+            "benchmark": {"latency_ms": {"mean": 1.0, "p95": 1.0}},
+            "fidelity": {"cosine_similarity": 1.0},
+        },
+    ]
+    text = format_history_feedback(records, model_sha256="aaa")
+    assert "[VIOLATION: min_cosine_similarity_not_met]" in text
+    assert "[BEST]" in text
+    assert "ort_all" in text and "ort_basic" in text
+    assert "bbb" not in text
+    # Violating faster record must NOT get [BEST]
+    for line in text.splitlines():
+        if "ort_all" in line:
+            assert "[BEST]" not in line
+        if "ort_basic" in line:
+            assert "[BEST]" in line
+
+
+def test_extract_yolo_box_metrics_and_missing_fields() -> None:
+    from types import SimpleNamespace
+    from compiler.evaluation.accuracy import extract_yolo_box_metrics
+
+    full = extract_yolo_box_metrics(SimpleNamespace(box=SimpleNamespace(map50=0.61, map=0.45, mp=0.72, mr=0.58)))
+    assert full["map50"] == pytest.approx(0.61)
+    assert full["map50_95"] == pytest.approx(0.45)
+    assert full["precision"] == pytest.approx(0.72)
+    assert full["recall"] == pytest.approx(0.58)
+    assert "missing_metrics" not in full
+
+    partial = extract_yolo_box_metrics(SimpleNamespace(box=SimpleNamespace(map50=0.5, map=0.3)))
+    assert partial["precision"] is None and partial["recall"] is None
+    assert set(partial["missing_metrics"]) == {"precision", "recall"}
+
+
+def test_pipeline_timing_and_multi_sample_fidelity(tiny_path) -> None:
+    from compiler.pipeline import compile_and_benchmark
+
+    rec = compile_and_benchmark(
+        tiny_path,
+        strategy_name="ort_extended",
+        check_fidelity=True,
+        fidelity_samples=5,
+        warmup=1,
+        iters=3,
+        enforce_constraints=True,
+        max_latency_ms=80.0,
+    )
+    assert rec["fidelity"]["samples"] == 5
+    assert rec["fidelity"]["input_source"] == "synthetic"
+    assert rec["timing"]["recommend_ms"] >= 0.0
+    assert rec["timing"]["compile_ms"] >= 0.0
+    assert rec["compile"]["model_size_mb"] > 0.0
+    assert rec["compile"]["compiled_size_mb"] > 0.0
+    assert rec["constraint_ok"] is True

@@ -12,8 +12,8 @@
       },
       "evals": 12,
       "kind": "optuna_tpe",
-      "latency_ms": 11.570964000156891,
-      "regret": 0.08688759174792497,
+      "latency_ms": 9.204368998325663,
+      "regret": 0.4111249960927539,
       "search_time_s": 5.963012727999967
     },
     "heuristic": {
@@ -28,8 +28,8 @@
       },
       "evals": 1,
       "fidelity": null,
-      "latency_ms": 15.947890999996162,
-      "regret": 0.4980225366018949,
+      "latency_ms": 7.166463001340162,
+      "regret": 0.09869292252457329,
       "search_time_s": 0.8493375939999623
     },
     "llm_advisor": {
@@ -37,7 +37,7 @@
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "extended",
+        "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "fp32"
@@ -45,39 +45,49 @@
       "evals": 1,
       "fallback_triggered": false,
       "fidelity": null,
-      "latency_ms": 15.896814999905473,
-      "regret": 0.4932248489819237,
-      "search_time_s": 1.7279626110000663
+      "latency_ms": 9.892490998026915,
+      "llm_model": "gemini-flash-lite-latest",
+      "passes": [
+        "onnx_shape_infer",
+        "fuse_bn_into_conv"
+      ],
+      "regret": 0.5166212179756884,
+      "search_time_s": 1.9694253399975423
     },
     "llm_multi_turn": {
       "config": {
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "extended",
+        "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
       "evals": 3,
       "fidelity": null,
-      "latency_ms": 10.888955000154965,
-      "regret": 0.022824898306613304,
-      "search_time_s": 3.6448232120001194
+      "latency_ms": 6.522716998006217,
+      "llm_model": "gemini-flash-lite-latest",
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "regret": 0.0,
+      "search_time_s": 5.866010816000198
     },
     "oracle": {
       "config": {
-        "enable_mem_pattern": false,
+        "enable_mem_pattern": true,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "extended",
+        "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
       "evals": 256,
       "fidelity": null,
-      "latency_ms": 10.64596200012602,
+      "latency_ms": 6.522716998006217,
       "regret": 0.0,
       "search_time_s": 231.35739845399985
     },
@@ -93,8 +103,8 @@
       },
       "evals": 1,
       "fidelity": null,
-      "latency_ms": 16.075238000212266,
-      "regret": 0.5099845368621435,
+      "latency_ms": 7.6370440001483075,
+      "regret": 0.17083785828554326,
       "search_time_s": 0.8958718500000487
     },
     "random_search": {
@@ -109,8 +119,8 @@
       },
       "evals": 12,
       "fidelity": null,
-      "latency_ms": 12.424321000025884,
-      "regret": 0.16704540180387775,
+      "latency_ms": 9.284954001486767,
+      "regret": 0.42347951081196317,
       "search_time_s": 2.9493330299999343
     }
   },

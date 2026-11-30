@@ -1,0 +1,20 @@
+{
+  "backend": "tensorrt",
+  "benchmark": null,
+  "compile": {
+    "error": null,
+    "ms": null,
+    "ok": false
+  },
+  "created_at": "2026-11-29T15:08:06+00:00",
+  "model": {
+    "kind": "fixture",
+    "path": "/home/theatulgupta/LLM-Neural-Compiler/fixtures/tiny_cnn.onnx"
+  },
+  "run_id": "6654a778-bf08-4c4b-b6f2-a62c7a412e80",
+  "schema_version": 1,
+  "skip": {
+    "backend": "tensorrt",
+    "reason": "no NVIDIA device: nvidia-smi not on PATH and /dev/nvidia0 missing (this host is aarch64 QEMU with a Virtio GPU)"
+  }
+}

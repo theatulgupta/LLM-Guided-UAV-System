@@ -12,8 +12,8 @@
       },
       "evals": 12,
       "kind": "optuna_tpe",
-      "latency_ms": 3.712927000151467,
-      "regret": 0.17820690081546944,
+      "latency_ms": 1.8876139984058682,
+      "regret": 0.07931067847554842,
       "search_time_s": 4.641614504000017
     },
     "heuristic": {
@@ -28,8 +28,8 @@
       },
       "evals": 1,
       "fidelity": null,
-      "latency_ms": 2.9188589999193937,
-      "regret": -0.07377122790938889,
+      "latency_ms": 3.9911019994178787,
+      "regret": 1.2820550231640182,
       "search_time_s": 0.6856341330001214
     },
     "llm_advisor": {
@@ -37,7 +37,7 @@
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "extended",
+        "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "fp32"
@@ -45,39 +45,49 @@
       "evals": 1,
       "fallback_triggered": false,
       "fidelity": null,
-      "latency_ms": 3.159375999985059,
-      "regret": 0.002550980749505108,
-      "search_time_s": 2.01853839599994
+      "latency_ms": 1.748906997818267,
+      "llm_model": "gemini-flash-lite-latest",
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "regret": 0.0,
+      "search_time_s": 1.7475530810006603
     },
     "llm_multi_turn": {
       "config": {
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "extended",
+        "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
       "evals": 3,
       "fidelity": null,
-      "latency_ms": 3.159375999985059,
-      "regret": 0.002550980749505108,
-      "search_time_s": 2.714763244999858
+      "latency_ms": 1.748906997818267,
+      "llm_model": "gemini-flash-lite-latest",
+      "passes": [
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
+      ],
+      "regret": 0.0,
+      "search_time_s": 5.014609352001571
     },
     "oracle": {
       "config": {
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "extended",
-        "inter_op_num_threads": 2,
+        "graph_optimization_level": "basic",
+        "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
       "evals": 256,
       "fidelity": null,
-      "latency_ms": 3.1513369999629504,
+      "latency_ms": 1.748906997818267,
       "regret": 0.0,
       "search_time_s": 178.53807612900005
     },
@@ -93,8 +103,8 @@
       },
       "evals": 1,
       "fidelity": null,
-      "latency_ms": 6.549350999875969,
-      "regret": 1.0782769345052492,
+      "latency_ms": 2.2660710019408725,
+      "regret": 0.29570697856876277,
       "search_time_s": 0.9067915519999588
     },
     "random_search": {
@@ -109,8 +119,8 @@
       },
       "evals": 12,
       "fidelity": null,
-      "latency_ms": 3.7902950000443525,
-      "regret": 0.20275775015141645,
+      "latency_ms": 3.287063998868689,
+      "regret": 0.879496167017027,
       "search_time_s": 2.449251912999898
     }
   },
