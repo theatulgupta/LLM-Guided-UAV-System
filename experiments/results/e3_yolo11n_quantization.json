@@ -1,68 +1,95 @@
 [
   {
     "precision": "fp32",
+    "precision_effective": "fp32",
+    "quantized_op_count": 0,
     "model_path": "experiments/models/yolo11n.onnx",
     "model_size_mb": 10.206,
     "excluded_sensitive_nodes_count": 0,
     "warmup": 5,
     "iters": 25,
     "latency_ms": {
-      "mean": 36.59939376011607,
-      "p50": 36.39530099826516,
-      "p95": 39.222933002747595,
-      "p99": 40.46705900327652,
-      "min": 35.226795997004956,
-      "max": 40.46705900327652
+      "mean": 40.62868020017049,
+      "p50": 39.273116999538615,
+      "p95": 46.7809350011521,
+      "p99": 68.59171300129674,
+      "min": 37.84418000032019,
+      "max": 68.59171300129674
     },
-    "peak_rss_mb": 2506.07421875,
+    "peak_rss_mb": 4730.69921875,
     "accuracy": {
       "map50": 0.6749543100648333,
       "map50_95": 0.5053236788663557,
-      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml"
+      "precision": 0.7401779164967596,
+      "recall": 0.5597793120212181,
+      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml",
+      "imgsz": 640,
+      "conf": 0.001,
+      "iou": 0.7,
+      "batch": 1,
+      "ultralytics_version": "8.4.218"
     }
   },
   {
     "precision": "int8_dynamic",
+    "precision_effective": "int8_dynamic",
+    "quantized_op_count": 2,
     "model_path": "experiments/models/yolo11n_int8_dynamic.onnx",
-    "model_size_mb": 10.228,
-    "excluded_sensitive_nodes_count": 194,
+    "model_size_mb": 10.229,
+    "excluded_sensitive_nodes_count": 87,
     "warmup": 5,
     "iters": 25,
     "latency_ms": {
-      "mean": 36.3979934398958,
-      "p50": 36.41119199892273,
-      "p95": 37.16702700330643,
-      "p99": 39.550868001242634,
-      "min": 35.06252200168092,
-      "max": 39.550868001242634
+      "mean": 40.51572839998698,
+      "p50": 39.23370499978773,
+      "p95": 43.99069400096778,
+      "p99": 58.031860999108176,
+      "min": 37.2576769987063,
+      "max": 58.031860999108176
     },
-    "peak_rss_mb": 2506.07421875,
+    "peak_rss_mb": 4730.69921875,
     "accuracy": {
-      "map50": 0.6749543100648333,
-      "map50_95": 0.5053236788663557,
-      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml"
+      "map50": 0.6748548806059839,
+      "map50_95": 0.5015262223292755,
+      "precision": 0.7373373724837673,
+      "recall": 0.5581683389935094,
+      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml",
+      "imgsz": 640,
+      "conf": 0.001,
+      "iou": 0.7,
+      "batch": 1,
+      "ultralytics_version": "8.4.218"
     }
   },
   {
     "precision": "int8_static",
+    "precision_effective": "int8_static",
+    "quantized_op_count": 823,
     "model_path": "experiments/models/yolo11n_int8_static.onnx",
-    "model_size_mb": 5.398,
-    "excluded_sensitive_nodes_count": 194,
+    "model_size_mb": 3.091,
+    "excluded_sensitive_nodes_count": 87,
     "warmup": 5,
     "iters": 25,
     "latency_ms": {
-      "mean": 33.77807216005749,
-      "p50": 33.865868997963844,
-      "p95": 35.556501999963075,
-      "p99": 36.24467199915671,
-      "min": 30.539985000359593,
-      "max": 36.24467199915671
+      "mean": 38.71252247983648,
+      "p50": 38.046363999455934,
+      "p95": 46.94228999869665,
+      "p99": 47.3662130007142,
+      "min": 31.08067599896458,
+      "max": 47.3662130007142
     },
-    "peak_rss_mb": 2506.07421875,
+    "peak_rss_mb": 4730.69921875,
     "accuracy": {
-      "map50": 0.6531493415355053,
-      "map50_95": 0.48287006041094793,
-      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml"
+      "map50": 0.6380108566347577,
+      "map50_95": 0.42735986854129765,
+      "precision": 0.6299959107032588,
+      "recall": 0.5582724342895449,
+      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml",
+      "imgsz": 640,
+      "conf": 0.001,
+      "iou": 0.7,
+      "batch": 1,
+      "ultralytics_version": "8.4.218"
     }
   }
 ]

@@ -1,68 +1,95 @@
 [
   {
     "precision": "fp32",
+    "precision_effective": "fp32",
+    "quantized_op_count": 0,
     "model_path": "experiments/models/yolo12n.onnx",
     "model_size_mb": 10.162,
     "excluded_sensitive_nodes_count": 0,
     "warmup": 5,
     "iters": 25,
     "latency_ms": {
-      "mean": 48.39608740032418,
-      "p50": 46.03497000061907,
-      "p95": 67.29531100063468,
-      "p99": 76.42034300079104,
-      "min": 44.77980100273271,
-      "max": 76.42034300079104
+      "mean": 53.83463580001262,
+      "p50": 51.038731000517146,
+      "p95": 73.3086939999339,
+      "p99": 78.31718799934606,
+      "min": 47.01829499936139,
+      "max": 78.31718799934606
     },
-    "peak_rss_mb": 2506.07421875,
+    "peak_rss_mb": 4730.69921875,
     "accuracy": {
       "map50": 0.6684755312682092,
       "map50_95": 0.5210549783777185,
-      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml"
+      "precision": 0.6911575282397181,
+      "recall": 0.5991060194499126,
+      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml",
+      "imgsz": 640,
+      "conf": 0.001,
+      "iou": 0.7,
+      "batch": 1,
+      "ultralytics_version": "8.4.218"
     }
   },
   {
     "precision": "int8_dynamic",
+    "precision_effective": "int8_dynamic",
+    "quantized_op_count": 2,
     "model_path": "experiments/models/yolo12n_int8_dynamic.onnx",
-    "model_size_mb": 10.204,
+    "model_size_mb": 10.19,
     "excluded_sensitive_nodes_count": 105,
     "warmup": 5,
     "iters": 25,
     "latency_ms": {
-      "mean": 47.07198375966982,
-      "p50": 46.79795899937744,
-      "p95": 48.21508999884827,
-      "p99": 58.05021800188115,
-      "min": 45.14469999776338,
-      "max": 58.05021800188115
+      "mean": 55.18685899980483,
+      "p50": 53.22223500115797,
+      "p95": 65.6671329998062,
+      "p99": 70.93446399994718,
+      "min": 50.301813000260154,
+      "max": 70.93446399994718
     },
-    "peak_rss_mb": 2506.07421875,
+    "peak_rss_mb": 4730.69921875,
     "accuracy": {
       "map50": 0.6712934755069304,
       "map50_95": 0.5177688164953113,
-      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml"
+      "precision": 0.6975156598480172,
+      "recall": 0.5997425201285544,
+      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml",
+      "imgsz": 640,
+      "conf": 0.001,
+      "iou": 0.7,
+      "batch": 1,
+      "ultralytics_version": "8.4.218"
     }
   },
   {
     "precision": "int8_static",
+    "precision_effective": "int8_static",
+    "quantized_op_count": 1203,
     "model_path": "experiments/models/yolo12n_int8_static.onnx",
-    "model_size_mb": 3.401,
+    "model_size_mb": 3.317,
     "excluded_sensitive_nodes_count": 105,
     "warmup": 5,
     "iters": 25,
     "latency_ms": {
-      "mean": 46.72785184040549,
-      "p50": 45.030487002804875,
-      "p95": 61.68636700022034,
-      "p99": 74.20997399822227,
-      "min": 40.02829199816915,
-      "max": 74.20997399822227
+      "mean": 51.5294967200316,
+      "p50": 51.97256300016306,
+      "p95": 58.96783800017147,
+      "p99": 71.27748799939582,
+      "min": 40.522424000300816,
+      "max": 71.27748799939582
     },
-    "peak_rss_mb": 2506.07421875,
+    "peak_rss_mb": 4730.69921875,
     "accuracy": {
       "map50": 0.634509734174521,
       "map50_95": 0.4445204051376062,
-      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml"
+      "precision": 0.6096928724581115,
+      "recall": 0.5839901907912453,
+      "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml",
+      "imgsz": 640,
+      "conf": 0.001,
+      "iou": 0.7,
+      "batch": 1,
+      "ultralytics_version": "8.4.218"
     }
   }
 ]

@@ -1,0 +1,491 @@
+{
+  "experiment": "targeted_gemini_diagnostic",
+  "provider": "gemini",
+  "api_model": "gemini-flash-lite-latest",
+  "temperature": 0.0,
+  "summary": [
+    {
+      "model": "swin_t",
+      "context": "old_context",
+      "valid": 3,
+      "attempts": 3,
+      "http_429": 0,
+      "schema_failures": 0,
+      "allowlist_failures": 0,
+      "prompt_chars": 2630
+    },
+    {
+      "model": "swin_t",
+      "context": "new_graph_context",
+      "valid": 3,
+      "attempts": 3,
+      "http_429": 0,
+      "schema_failures": 0,
+      "allowlist_failures": 0,
+      "prompt_chars": 2605
+    },
+    {
+      "model": "yolov8n",
+      "context": "old_context",
+      "valid": 3,
+      "attempts": 3,
+      "http_429": 0,
+      "schema_failures": 0,
+      "allowlist_failures": 0,
+      "prompt_chars": 2463
+    },
+    {
+      "model": "yolov8n",
+      "context": "new_graph_context",
+      "valid": 3,
+      "attempts": 3,
+      "http_429": 0,
+      "schema_failures": 0,
+      "allowlist_failures": 0,
+      "prompt_chars": 2532
+    }
+  ],
+  "attempts": [
+    {
+      "model": "swin_t",
+      "model_path": "experiments/models/swin_t.onnx",
+      "context_type": "old_context",
+      "attempt": 1,
+      "prompt_chars": 2630,
+      "prompt_tokens": 1585,
+      "completion_tokens": 176,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_basic\",\n  \"passes\": [\n    \"onnx_shape_infer\",\n    \"exclude_sensitive_quant_nodes\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"basic\",\n    \"precision\": \"fp32\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"Swin-T attention motifs require basic optimization to avoid layout overhead on ARM64 while protecting Softmax precision.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_basic",
+        "passes": [
+          "onnx_shape_infer",
+          "exclude_sensitive_quant_nodes"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "basic",
+          "precision": "fp32",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "Swin-T attention motifs require basic optimization to avoid layout overhead on ARM64 while protecting Softmax precision.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    },
+    {
+      "model": "swin_t",
+      "model_path": "experiments/models/swin_t.onnx",
+      "context_type": "old_context",
+      "attempt": 2,
+      "prompt_chars": 2630,
+      "prompt_tokens": 1585,
+      "completion_tokens": 177,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_basic\",\n  \"passes\": [\n    \"onnx_shape_infer\",\n    \"eliminate_nop_nodes\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"basic\",\n    \"precision\": \"fp32\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"Swin-T attention blocks benefit from basic graph optimization; 4 threads balance compute load on 6-core ARM CPU.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_basic",
+        "passes": [
+          "onnx_shape_infer",
+          "eliminate_nop_nodes"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "basic",
+          "precision": "fp32",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "Swin-T attention blocks benefit from basic graph optimization; 4 threads balance compute load on 6-core ARM CPU.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    },
+    {
+      "model": "swin_t",
+      "model_path": "experiments/models/swin_t.onnx",
+      "context_type": "old_context",
+      "attempt": 3,
+      "prompt_chars": 2630,
+      "prompt_tokens": 1585,
+      "completion_tokens": 176,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_basic\",\n  \"passes\": [\n    \"onnx_shape_infer\",\n    \"eliminate_nop_nodes\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"basic\",\n    \"precision\": \"fp32\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"Swin-T attention motif benefits from basic optimization and 4 threads to prevent ARM64 thread contention with ROS2.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_basic",
+        "passes": [
+          "onnx_shape_infer",
+          "eliminate_nop_nodes"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "basic",
+          "precision": "fp32",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "Swin-T attention motif benefits from basic optimization and 4 threads to prevent ARM64 thread contention with ROS2.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    },
+    {
+      "model": "swin_t",
+      "model_path": "experiments/models/swin_t.onnx",
+      "context_type": "new_graph_context",
+      "attempt": 1,
+      "prompt_chars": 2605,
+      "prompt_tokens": 1456,
+      "completion_tokens": 181,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_basic\",\n  \"passes\": [\n    \"onnx_shape_infer\",\n    \"exclude_sensitive_quant_nodes\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"basic\",\n    \"precision\": \"int8_dynamic\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"Heavy transformer model; basic optimization avoids layout overhead, 4 threads balances shared CPU cores, dynamic int8 accelerates MatMuls safely.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_basic",
+        "passes": [
+          "onnx_shape_infer",
+          "exclude_sensitive_quant_nodes"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "basic",
+          "precision": "int8_dynamic",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "Heavy transformer model; basic optimization avoids layout overhead, 4 threads balances shared CPU cores, dynamic int8 accelerates MatMuls safely.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    },
+    {
+      "model": "swin_t",
+      "model_path": "experiments/models/swin_t.onnx",
+      "context_type": "new_graph_context",
+      "attempt": 2,
+      "prompt_chars": 2605,
+      "prompt_tokens": 1456,
+      "completion_tokens": 182,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_basic\",\n  \"passes\": [\n    \"onnx_shape_infer\",\n    \"exclude_sensitive_quant_nodes\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"basic\",\n    \"precision\": \"int8_dynamic\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"Large Transformer model with attention. Use basic optimization to avoid layout overhead, int8_dynamic for compute speed, and protect sensitive softmax nodes.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_basic",
+        "passes": [
+          "onnx_shape_infer",
+          "exclude_sensitive_quant_nodes"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "basic",
+          "precision": "int8_dynamic",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "Large Transformer model with attention. Use basic optimization to avoid layout overhead, int8_dynamic for compute speed, and protect sensitive softmax nodes.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    },
+    {
+      "model": "swin_t",
+      "model_path": "experiments/models/swin_t.onnx",
+      "context_type": "new_graph_context",
+      "attempt": 3,
+      "prompt_chars": 2605,
+      "prompt_tokens": 1456,
+      "completion_tokens": 185,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_basic\",\n  \"passes\": [\n    \"onnx_shape_infer\",\n    \"exclude_sensitive_quant_nodes\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"basic\",\n    \"precision\": \"int8_dynamic\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"9.05 GFLOP model with attention motifs benefits from int8_dynamic quantization, basic graphs, and 4 threads to avoid CPU contention.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_basic",
+        "passes": [
+          "onnx_shape_infer",
+          "exclude_sensitive_quant_nodes"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "basic",
+          "precision": "int8_dynamic",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "9.05 GFLOP model with attention motifs benefits from int8_dynamic quantization, basic graphs, and 4 threads to avoid CPU contention.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    },
+    {
+      "model": "yolov8n",
+      "model_path": "experiments/models/yolov8n.onnx",
+      "context_type": "old_context",
+      "attempt": 1,
+      "prompt_chars": 2463,
+      "prompt_tokens": 1508,
+      "completion_tokens": 166,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_extended\",\n  \"passes\": [\n    \"onnx_shape_infer\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"extended\",\n    \"precision\": \"fp32\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"Extended graph optimization with 4 intra-op threads balances compute throughput and thread contention on 6 ARM64 cores.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_extended",
+        "passes": [
+          "onnx_shape_infer"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "extended",
+          "precision": "fp32",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "Extended graph optimization with 4 intra-op threads balances compute throughput and thread contention on 6 ARM64 cores.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    },
+    {
+      "model": "yolov8n",
+      "model_path": "experiments/models/yolov8n.onnx",
+      "context_type": "old_context",
+      "attempt": 2,
+      "prompt_chars": 2463,
+      "prompt_tokens": 1508,
+      "completion_tokens": 161,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_extended\",\n  \"passes\": [\n    \"onnx_shape_infer\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"extended\",\n    \"precision\": \"fp32\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"Applying extended graph optimizations with 4 threads balances latency and CPU resource sharing for UAV flight stacks.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_extended",
+        "passes": [
+          "onnx_shape_infer"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "extended",
+          "precision": "fp32",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "Applying extended graph optimizations with 4 threads balances latency and CPU resource sharing for UAV flight stacks.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    },
+    {
+      "model": "yolov8n",
+      "model_path": "experiments/models/yolov8n.onnx",
+      "context_type": "old_context",
+      "attempt": 3,
+      "prompt_chars": 2463,
+      "prompt_tokens": 1508,
+      "completion_tokens": 165,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_extended\",\n  \"passes\": [\n    \"onnx_shape_infer\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"extended\",\n    \"precision\": \"int8_dynamic\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"Applying extended optimizations and dynamic quantization on 4 threads minimizes latency for YOLOv8n on ARM64.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_extended",
+        "passes": [
+          "onnx_shape_infer"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "extended",
+          "precision": "int8_dynamic",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "Applying extended optimizations and dynamic quantization on 4 threads minimizes latency for YOLOv8n on ARM64.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    },
+    {
+      "model": "yolov8n",
+      "model_path": "experiments/models/yolov8n.onnx",
+      "context_type": "new_graph_context",
+      "attempt": 1,
+      "prompt_chars": 2532,
+      "prompt_tokens": 1437,
+      "completion_tokens": 178,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_extended\",\n  \"passes\": [\n    \"onnx_shape_infer\",\n    \"eliminate_nop_nodes\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"extended\",\n    \"precision\": \"fp32\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"High GFLOP model on shared ARM64 cores; extended graph optimization with 4 threads balances latency and flight stack CPU headroom.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_extended",
+        "passes": [
+          "onnx_shape_infer",
+          "eliminate_nop_nodes"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "extended",
+          "precision": "fp32",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "High GFLOP model on shared ARM64 cores; extended graph optimization with 4 threads balances latency and flight stack CPU headroom.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    },
+    {
+      "model": "yolov8n",
+      "model_path": "experiments/models/yolov8n.onnx",
+      "context_type": "new_graph_context",
+      "attempt": 2,
+      "prompt_chars": 2532,
+      "prompt_tokens": 1437,
+      "completion_tokens": 178,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_extended\",\n  \"passes\": [\n    \"onnx_shape_infer\",\n    \"eliminate_nop_nodes\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"extended\",\n    \"precision\": \"fp32\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"High GFLOP model on shared ARM64 cores; extended graph optimization with 4 threads balances latency and flight stack CPU headroom.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_extended",
+        "passes": [
+          "onnx_shape_infer",
+          "eliminate_nop_nodes"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "extended",
+          "precision": "fp32",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "High GFLOP model on shared ARM64 cores; extended graph optimization with 4 threads balances latency and flight stack CPU headroom.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    },
+    {
+      "model": "yolov8n",
+      "model_path": "experiments/models/yolov8n.onnx",
+      "context_type": "new_graph_context",
+      "attempt": 3,
+      "prompt_chars": 2532,
+      "prompt_tokens": 1437,
+      "completion_tokens": 180,
+      "api_model": "gemini-flash-lite-latest",
+      "api_success": true,
+      "http_status": 200,
+      "retries": 0,
+      "raw_response": "{\n  \"strategy\": \"ort_extended\",\n  \"passes\": [\n    \"onnx_shape_infer\",\n    \"eliminate_nop_nodes\"\n  ],\n  \"config\": {\n    \"execution_provider\": \"CPUExecutionProvider\",\n    \"graph_optimization_level\": \"extended\",\n    \"precision\": \"fp32\",\n    \"execution_mode\": \"sequential\",\n    \"intra_op_num_threads\": 4,\n    \"inter_op_num_threads\": 1,\n    \"enable_mem_pattern\": true\n  },\n  \"rationale\": \"High GFLOP model on shared ARM64 cores; extended graph fusions with 4 intra-threads balances compute speed and thread contention.\",\n  \"source\": \"neural-compiler-advisor\"\n}",
+      "json_parsed": true,
+      "schema_valid": true,
+      "allowlist_valid": true,
+      "final_recommendation": {
+        "strategy": "ort_extended",
+        "passes": [
+          "onnx_shape_infer",
+          "eliminate_nop_nodes"
+        ],
+        "config": {
+          "execution_provider": "CPUExecutionProvider",
+          "graph_optimization_level": "extended",
+          "precision": "fp32",
+          "execution_mode": "sequential",
+          "intra_op_num_threads": 4,
+          "inter_op_num_threads": 1,
+          "enable_mem_pattern": true
+        },
+        "rationale": "High GFLOP model on shared ARM64 cores; extended graph fusions with 4 intra-threads balances compute speed and thread contention.",
+        "source": "neural-compiler-advisor"
+      },
+      "failure_classification": "valid",
+      "validation_error": null
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "model": "yolov8n",
+  "results": [
+    {
+      "model": "yolov8n",
+      "precision": "fp32",
+      "precision_effective": "fp32",
+      "quantized_op_count": 0,
+      "model_size_mb": 12.2301,
+      "compiled_size_mb": 12.2301,
+      "excluded_sensitive_nodes_count": 0,
+      "calibration_dataset": null,
+      "calibration_sample_count": 0,
+      "mean_latency_ms": 70.2582254299341,
+      "p50_latency_ms": 65.85035800162586,
+      "p95_latency_ms": 86.46455999769387,
+      "isolated_peak_rss_mb": 2541.9140625,
+      "fidelity": {
+        "samples": 20,
+        "cosine_similarity": 1.0,
+        "mean_cosine_similarity": 1.0,
+        "min_cosine_similarity": 0.9999999999999998,
+        "min_output_cosine_similarity": 0.9999999999999998,
+        "max_relative_l2_error": 0.0,
+        "mae": 0.0,
+        "mean_mae": 0.0,
+        "max_abs_error": 0.0,
+        "input_source": "coco128"
+      },
+      "accuracy": {
+        "map50": 0.6057068935717902,
+        "map50_95": 0.45142370677011007,
+        "precision": 0.6890642220275778,
+        "recall": 0.5095503237053415,
+        "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml",
+        "imgsz": 640,
+        "conf": 0.001,
+        "iou": 0.7,
+        "batch": 1,
+        "ultralytics_version": "8.4.218"
+      }
+    },
+    {
+      "model": "yolov8n",
+      "precision": "int8_dynamic",
+      "precision_effective": "int8_dynamic",
+      "quantized_op_count": 2,
+      "model_size_mb": 12.2301,
+      "compiled_size_mb": 12.2461,
+      "excluded_sensitive_nodes_count": 65,
+      "calibration_dataset": null,
+      "calibration_sample_count": 0,
+      "mean_latency_ms": 68.21284265999566,
+      "p50_latency_ms": 65.74885400186758,
+      "p95_latency_ms": 80.78279799883603,
+      "isolated_peak_rss_mb": 2541.9140625,
+      "fidelity": {
+        "samples": 20,
+        "cosine_similarity": 0.9999956452943654,
+        "mean_cosine_similarity": 0.9999956452943654,
+        "min_cosine_similarity": 0.9999948556819764,
+        "min_output_cosine_similarity": 0.9999948556819764,
+        "max_relative_l2_error": 0.003230870900497283,
+        "mae": 0.02506968848010242,
+        "mean_mae": 0.02506968848010242,
+        "max_abs_error": 8.21551513671875,
+        "input_source": "coco128"
+      },
+      "accuracy": {
+        "map50": 0.6058073241900789,
+        "map50_95": 0.4474629443214995,
+        "precision": 0.6909901441030906,
+        "recall": 0.5102037595095826,
+        "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml",
+        "imgsz": 640,
+        "conf": 0.001,
+        "iou": 0.7,
+        "batch": 1,
+        "ultralytics_version": "8.4.218"
+      }
+    },
+    {
+      "model": "yolov8n",
+      "precision": "int8_static",
+      "precision_effective": "int8_static",
+      "quantized_op_count": 598,
+      "model_size_mb": 12.2301,
+      "compiled_size_mb": 3.4539,
+      "excluded_sensitive_nodes_count": 65,
+      "calibration_dataset": "experiments/data/coco128/images/train2017",
+      "calibration_sample_count": 32,
+      "mean_latency_ms": 53.758179810138245,
+      "p50_latency_ms": 48.909674002061365,
+      "p95_latency_ms": 81.2020150005992,
+      "isolated_peak_rss_mb": 2541.9140625,
+      "fidelity": {
+        "samples": 20,
+        "cosine_similarity": 0.9990091802927198,
+        "mean_cosine_similarity": 0.9990091802927198,
+        "min_cosine_similarity": 0.998051541777838,
+        "min_output_cosine_similarity": 0.998051541777838,
+        "max_relative_l2_error": 0.06296806046299454,
+        "mae": 0.27902933596547635,
+        "mean_mae": 0.27902933596547635,
+        "max_abs_error": 353.3578796386719,
+        "input_source": "coco128"
+      },
+      "accuracy": {
+        "map50": 0.5666288899278066,
+        "map50_95": 0.40001454047963203,
+        "precision": 0.6079326419788359,
+        "recall": 0.5254377470642014,
+        "dataset": "/home/theatulgupta/LLM-Neural-Compiler/experiments/data/coco128/coco128.yaml",
+        "imgsz": 640,
+        "conf": 0.001,
+        "iou": 0.7,
+        "batch": 1,
+        "ultralytics_version": "8.4.218"
+      }
+    }
+  ]
+}

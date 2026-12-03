@@ -1,0 +1,39 @@
+{
+  "git_branch": "main",
+  "git_commit": "cbcd9bf70d8c179ff328efb223f7d3aaa15418bd",
+  "os": "Linux",
+  "kernel": "7.0.0-44-generic",
+  "machine": "aarch64",
+  "processor": "0x61",
+  "logical_cpu_count": 6,
+  "ram_total_mb": 9910.6,
+  "ram_available_mb": 8239.0,
+  "loadavg_1m_5m_15m": [
+    0.036,
+    0.088,
+    0.06
+  ],
+  "host_idle_note": "No PX4/Gazebo/ROS2 simulation processes running at capture time",
+  "python_version": "3.12.3",
+  "onnx_version": "1.23.2",
+  "onnxruntime_version": "1.30.0",
+  "onnxruntime_available_providers": [
+    "AzureExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "numpy_version": "2.5.3",
+  "ultralytics_version": "8.4.218",
+  "default_llm_provider": "gemini",
+  "default_llm_model": "gemini-flash-lite-latest",
+  "execution_provider": "CPUExecutionProvider",
+  "env_non_secret": {
+    "ROS_DISTRO": "jazzy"
+  },
+  "benchmark_configuration": {
+    "warmup_iterations": 15,
+    "measured_iterations": 100,
+    "independent_repetitions": 3,
+    "provisional_max_latency_ms": 80.0,
+    "provisional_min_cosine": 0.99
+  }
+}

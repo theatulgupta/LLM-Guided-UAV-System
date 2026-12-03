@@ -7,19 +7,19 @@
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "basic",
+        "graph_optimization_level": "extended",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 2,
         "precision": "fp32"
       },
-      "decision_ms": 1168.5264500010817,
+      "decision_ms": 959.058680000453,
       "first_try_valid": true,
       "ok": true,
       "passes": [
         "onnx_shape_infer",
         "eliminate_nop_nodes"
       ],
-      "strategy": "ort_basic"
+      "strategy": "ort_extended"
     },
     "unconstrained": {
       "attempts": 1,
@@ -32,7 +32,7 @@
         "intra_op_num_threads": 2,
         "precision": "fp32"
       },
-      "decision_ms": 1585.4696309979772,
+      "decision_ms": 777.0288310002798,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -55,7 +55,7 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 1098.5048259972245,
+      "decision_ms": 829.200755999409,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -75,7 +75,7 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 1112.7647210014402,
+      "decision_ms": 878.9755010002409,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -98,12 +98,12 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 1105.4665180017764,
+      "decision_ms": 946.0449409998546,
       "first_try_valid": true,
       "ok": true,
       "passes": [
         "onnx_shape_infer",
-        "eliminate_nop_nodes"
+        "fuse_bn_into_conv"
       ],
       "strategy": "ort_basic"
     },
@@ -113,18 +113,19 @@
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "extended",
+        "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 1046.5521690020978,
+      "decision_ms": 823.4429630010709,
       "first_try_valid": true,
       "ok": true,
       "passes": [
-        "onnx_shape_infer"
+        "onnx_shape_infer",
+        "eliminate_nop_nodes"
       ],
-      "strategy": "ort_extended"
+      "strategy": "ort_basic"
     }
   },
   {
@@ -140,7 +141,7 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 1086.4997659991786,
+      "decision_ms": 786.5519490005681,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -160,12 +161,11 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 1096.897692001221,
+      "decision_ms": 38079.06285199897,
       "first_try_valid": true,
       "ok": true,
       "passes": [
-        "onnx_shape_infer",
-        "fuse_bn_into_conv"
+        "onnx_shape_infer"
       ],
       "strategy": "ort_extended"
     }
@@ -183,12 +183,13 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 1474.6327080029005,
+      "decision_ms": 979.7213690017088,
       "first_try_valid": true,
       "ok": true,
       "passes": [
         "onnx_shape_infer",
-        "fuse_bn_into_conv"
+        "eliminate_nop_nodes",
+        "exclude_sensitive_quant_nodes"
       ],
       "strategy": "ort_basic"
     },
@@ -201,15 +202,13 @@
         "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
-        "precision": "int8_dynamic"
+        "precision": "fp32"
       },
-      "decision_ms": 1022.8262069977063,
+      "decision_ms": 1055.139206999229,
       "first_try_valid": true,
       "ok": true,
       "passes": [
-        "onnx_shape_infer",
-        "eliminate_nop_nodes",
-        "exclude_sensitive_quant_nodes"
+        "onnx_shape_infer"
       ],
       "strategy": "ort_basic"
     }
@@ -227,7 +226,7 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 998.4536140000273,
+      "decision_ms": 1058.4840159990563,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -247,7 +246,7 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 992.2800310014281,
+      "decision_ms": 773.836198999561,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -270,7 +269,7 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 1025.8557769993786,
+      "decision_ms": 1020.3178320007282,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -290,7 +289,7 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 1201.9300639985886,
+      "decision_ms": 1008.5583889995178,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -313,13 +312,12 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 1016.7178279989457,
+      "decision_ms": 1169.2644419999851,
       "first_try_valid": true,
       "ok": true,
       "passes": [
         "onnx_shape_infer",
-        "eliminate_nop_nodes",
-        "exclude_sensitive_quant_nodes"
+        "fuse_bn_into_conv"
       ],
       "strategy": "ort_basic"
     },
@@ -332,14 +330,14 @@
         "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
-        "precision": "int8_dynamic"
+        "precision": "fp32"
       },
-      "decision_ms": 976.9981930003269,
+      "decision_ms": 917.9639239991957,
       "first_try_valid": true,
       "ok": true,
       "passes": [
         "onnx_shape_infer",
-        "exclude_sensitive_quant_nodes"
+        "fuse_bn_into_conv"
       ],
       "strategy": "ort_basic"
     }
@@ -357,7 +355,7 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
-      "decision_ms": 7373.097309999139,
+      "decision_ms": 1125.3761619991565,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -376,14 +374,14 @@
         "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
-        "precision": "int8_dynamic"
+        "precision": "fp32"
       },
-      "decision_ms": 38552.50976200114,
+      "decision_ms": 819.3440530012595,
       "first_try_valid": true,
       "ok": true,
       "passes": [
         "onnx_shape_infer",
-        "exclude_sensitive_quant_nodes"
+        "eliminate_nop_nodes"
       ],
       "strategy": "ort_basic"
     }
@@ -399,14 +397,14 @@
         "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
-        "precision": "int8_dynamic"
+        "precision": "fp32"
       },
-      "decision_ms": 1631.0132109974802,
+      "decision_ms": 759.1443540004548,
       "first_try_valid": true,
       "ok": true,
       "passes": [
         "onnx_shape_infer",
-        "exclude_sensitive_quant_nodes"
+        "fuse_bn_into_conv"
       ],
       "strategy": "ort_basic"
     },
@@ -421,7 +419,7 @@
         "intra_op_num_threads": 4,
         "precision": "int8_dynamic"
       },
-      "decision_ms": 1195.1274070015643,
+      "decision_ms": 882.2591820007801,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -442,9 +440,9 @@
         "graph_optimization_level": "basic",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
-        "precision": "fp32"
+        "precision": "int8_dynamic"
       },
-      "decision_ms": 1328.8644749991363,
+      "decision_ms": 933.8461690003896,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -464,7 +462,7 @@
         "intra_op_num_threads": 4,
         "precision": "int8_dynamic"
       },
-      "decision_ms": 1133.447519998299,
+      "decision_ms": 1006.9189210007607,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -487,7 +485,7 @@
         "intra_op_num_threads": 4,
         "precision": "int8_dynamic"
       },
-      "decision_ms": 2229.48301499855,
+      "decision_ms": 1315.9307930000068,
       "first_try_valid": true,
       "ok": true,
       "passes": [
@@ -507,7 +505,7 @@
         "intra_op_num_threads": 4,
         "precision": "int8_dynamic"
       },
-      "decision_ms": 1604.871594998258,
+      "decision_ms": 37642.30768900052,
       "first_try_valid": true,
       "ok": true,
       "passes": [

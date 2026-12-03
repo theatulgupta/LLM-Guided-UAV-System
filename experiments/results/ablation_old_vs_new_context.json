@@ -3,29 +3,29 @@
     "model": "mobilenet_v3_small",
     "llm_model": "gemini-flash-lite-latest",
     "sha256": "1f0823087df39845ac60daa7cc84e5a6911ffd291fc26f381b56050019c9afcd",
-    "oracle_p95_ms": 1.5592409981763922,
+    "oracle_p95_ms": 1.8907759501416879,
     "conditions": {
       "old_context": {
-        "prompt_chars_mean": 2656.3,
+        "prompt_chars_mean": 2674.3,
         "valid_rate": 1.0,
         "api_rate_limit_retries": 0,
         "compile_ok_rate": 1.0,
-        "best_mean_ms": 1.5646530504454859,
-        "best_p95_ms": 1.847802002885146,
-        "peak_rss_mb": 2506.07421875,
-        "oracle_regret": 0.18506504449680322,
-        "pool_regret": 0.0
+        "best_mean_ms": 1.5902626000752207,
+        "best_p95_ms": 2.010513199002162,
+        "peak_rss_mb": 4730.69921875,
+        "oracle_regret": 0.0633270424512758,
+        "pool_regret": 0.0659956456855892
       },
       "new_graph_context": {
-        "prompt_chars_mean": 2808.3,
+        "prompt_chars_mean": 2826.7,
         "valid_rate": 1.0,
         "api_rate_limit_retries": 0,
         "compile_ok_rate": 1.0,
-        "best_mean_ms": 1.6047156001150142,
-        "best_p95_ms": 1.9754720015043858,
-        "peak_rss_mb": 2506.07421875,
-        "oracle_regret": 0.26694462486222204,
-        "pool_regret": 0.06909289979115547
+        "best_mean_ms": 1.6206344496822567,
+        "best_p95_ms": 1.8860425998354913,
+        "peak_rss_mb": 4730.69921875,
+        "oracle_regret": -0.002503390370414799,
+        "pool_regret": 0.0
       }
     }
   },
@@ -33,29 +33,29 @@
     "model": "efficientnet_b0",
     "llm_model": "gemini-flash-lite-latest",
     "sha256": "02f4a27d681209a6b0c82f9551c7849da08fd64a4e7f35720fb08ac2bdd73215",
-    "oracle_p95_ms": 6.522716998006217,
+    "oracle_p95_ms": 30.326032700577354,
     "conditions": {
       "old_context": {
-        "prompt_chars_mean": 2614.3,
-        "valid_rate": 1.0,
-        "api_rate_limit_retries": 0,
-        "compile_ok_rate": 0.6666666666666666,
-        "best_mean_ms": 5.952432149751985,
-        "best_p95_ms": 6.233172000065679,
-        "peak_rss_mb": 2506.07421875,
-        "oracle_regret": -0.04439024382462752,
-        "pool_regret": 0.029296235219952844
-      },
-      "new_graph_context": {
-        "prompt_chars_mean": 2791.7,
+        "prompt_chars_mean": 2643.7,
         "valid_rate": 1.0,
         "api_rate_limit_retries": 0,
         "compile_ok_rate": 1.0,
-        "best_mean_ms": 5.909178350157163,
-        "best_p95_ms": 6.0557610013347585,
-        "peak_rss_mb": 2506.07421875,
-        "oracle_regret": -0.07158918542904621,
+        "best_mean_ms": 5.948306899790623,
+        "best_p95_ms": 6.008016448686249,
+        "peak_rss_mb": 4730.69921875,
+        "oracle_regret": -0.801885841514249,
         "pool_regret": 0.0
+      },
+      "new_graph_context": {
+        "prompt_chars_mean": 2809.3,
+        "valid_rate": 1.0,
+        "api_rate_limit_retries": 0,
+        "compile_ok_rate": 1.0,
+        "best_mean_ms": 5.887805450402084,
+        "best_p95_ms": 6.036283298453782,
+        "peak_rss_mb": 4730.69921875,
+        "oracle_regret": -0.8009537430084331,
+        "pool_regret": 0.004704855589021255
       }
     }
   },
@@ -63,29 +63,29 @@
     "model": "swin_t",
     "llm_model": "gemini-flash-lite-latest",
     "sha256": "674dca1387f9f7e198efab841f03575aea55330eac64332f4b6e3c9cc768b46c",
-    "oracle_p95_ms": 43.63765599919134,
+    "oracle_p95_ms": 47.46361544985121,
     "conditions": {
       "old_context": {
-        "prompt_chars_mean": 2951.7,
+        "prompt_chars_mean": 2980.7,
         "valid_rate": 1.0,
         "api_rate_limit_retries": 0,
-        "compile_ok_rate": 0.6666666666666666,
-        "best_mean_ms": 36.2597913503123,
-        "best_p95_ms": 37.20972000155598,
-        "peak_rss_mb": 2506.07421875,
-        "oracle_regret": -0.14730250400604644,
+        "compile_ok_rate": 1.0,
+        "best_mean_ms": 19.65747719950741,
+        "best_p95_ms": 20.41646695106465,
+        "peak_rss_mb": 4730.69921875,
+        "oracle_regret": -0.5698501524259958,
         "pool_regret": 0.0
       },
       "new_graph_context": {
-        "prompt_chars_mean": 2875.0,
-        "valid_rate": 1.0,
+        "prompt_chars_mean": 2913.7,
+        "valid_rate": 0.6666666666666666,
         "api_rate_limit_retries": 0,
-        "compile_ok_rate": 0.6666666666666666,
-        "best_mean_ms": 37.097033049940364,
-        "best_p95_ms": 41.15987000113819,
-        "peak_rss_mb": 2506.07421875,
-        "oracle_regret": -0.056780914128363516,
-        "pool_regret": 0.10615908959855187
+        "compile_ok_rate": 1.0,
+        "best_mean_ms": 20.48973489945638,
+        "best_p95_ms": 21.342567950159722,
+        "peak_rss_mb": 4730.69921875,
+        "oracle_regret": -0.550338343426246,
+        "pool_regret": 0.045360492651094084
       }
     }
   },
@@ -96,26 +96,26 @@
     "oracle_p95_ms": null,
     "conditions": {
       "old_context": {
-        "prompt_chars_mean": 2784.3,
+        "prompt_chars_mean": 2803.3,
         "valid_rate": 1.0,
         "api_rate_limit_retries": 0,
         "compile_ok_rate": 1.0,
-        "best_mean_ms": 33.839418799834675,
-        "best_p95_ms": 34.31294199981494,
-        "peak_rss_mb": 2506.07421875,
+        "best_mean_ms": 38.29204289977497,
+        "best_p95_ms": 38.6307422988466,
+        "peak_rss_mb": 4730.69921875,
         "oracle_regret": null,
         "pool_regret": 0.0
       },
       "new_graph_context": {
-        "prompt_chars_mean": 2853.3,
-        "valid_rate": 1.0,
+        "prompt_chars_mean": 2842.3,
+        "valid_rate": 0.6666666666666666,
         "api_rate_limit_retries": 0,
         "compile_ok_rate": 1.0,
-        "best_mean_ms": 34.12251400077366,
-        "best_p95_ms": 35.82116200050223,
-        "peak_rss_mb": 2506.07421875,
+        "best_mean_ms": 39.22831529980613,
+        "best_p95_ms": 43.937871349953646,
+        "peak_rss_mb": 4730.69921875,
         "oracle_regret": null,
-        "pool_regret": 0.04395484364749087
+        "pool_regret": 0.13738097523602344
       }
     }
   }

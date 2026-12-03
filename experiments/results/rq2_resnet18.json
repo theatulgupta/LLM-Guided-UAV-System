@@ -1,22 +1,46 @@
 {
   "methods": {
     "bayesian_opt": {
+      "compile_ok": true,
       "config": {
         "enable_mem_pattern": false,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
         "graph_optimization_level": "extended",
-        "inter_op_num_threads": 2,
+        "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
+      "constraint_ok": true,
+      "constraints": {
+        "enforced": true,
+        "max_latency_ms": null,
+        "min_cosine": 0.99,
+        "ok": true,
+        "violations": []
+      },
       "evals": 12,
+      "fidelity": {
+        "cosine_similarity": 0.999999999999982,
+        "input_source": "synthetic",
+        "mae": 3.151195123791695e-07,
+        "max_abs_error": 1.9073486328125e-06,
+        "max_relative_l2_error": 2.0989016481488412e-07,
+        "mean_cosine_similarity": 0.999999999999982,
+        "mean_mae": 3.151195123791695e-07,
+        "min_cosine_similarity": 0.9999999999999785,
+        "min_output_cosine_similarity": 0.9999999999999785,
+        "samples": 20,
+        "seed": 0
+      },
       "kind": "optuna_tpe",
-      "latency_ms": 13.62951600094675,
+      "latency_ms": 33.74225869938528,
       "regret": 0.0,
+      "regret_vs_best_known": 0.7315760549579376,
       "search_time_s": 7.247471336999979
     },
     "heuristic": {
+      "compile_ok": true,
       "config": {
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
@@ -26,13 +50,35 @@
         "intra_op_num_threads": 0,
         "precision": "fp32"
       },
+      "constraint_ok": true,
+      "constraints": {
+        "enforced": true,
+        "max_latency_ms": null,
+        "min_cosine": 0.99,
+        "ok": true,
+        "violations": []
+      },
       "evals": 1,
-      "fidelity": null,
-      "latency_ms": 15.131842999835499,
-      "regret": 0.11022599766450923,
+      "fidelity": {
+        "cosine_similarity": 1.0,
+        "input_source": "synthetic",
+        "mae": 0.0,
+        "max_abs_error": 0.0,
+        "max_relative_l2_error": 0.0,
+        "mean_cosine_similarity": 1.0,
+        "mean_mae": 0.0,
+        "min_cosine_similarity": 0.9999999999999998,
+        "min_output_cosine_similarity": 0.9999999999999998,
+        "samples": 20,
+        "seed": 0
+      },
+      "latency_ms": 19.703479799954952,
+      "regret": -0.41605925153096196,
+      "regret_vs_best_known": 0.011137817563202247,
       "search_time_s": 1.1096531000000596
     },
     "llm_advisor": {
+      "compile_ok": true,
       "config": {
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
@@ -41,57 +87,127 @@
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "fp32"
+      },
+      "constraint_ok": true,
+      "constraints": {
+        "enforced": true,
+        "max_latency_ms": null,
+        "min_cosine": 0.99,
+        "ok": true,
+        "violations": []
       },
       "evals": 1,
       "fallback_triggered": false,
-      "fidelity": null,
-      "latency_ms": 17.367624001053628,
+      "fidelity": {
+        "cosine_similarity": 0.999999999999982,
+        "input_source": "synthetic",
+        "mae": 3.151195123791695e-07,
+        "max_abs_error": 1.9073486328125e-06,
+        "max_relative_l2_error": 2.0989016481488412e-07,
+        "mean_cosine_similarity": 0.999999999999982,
+        "mean_mae": 3.151195123791695e-07,
+        "min_cosine_similarity": 0.9999999999999785,
+        "min_output_cosine_similarity": 0.9999999999999785,
+        "samples": 20,
+        "seed": 0
+      },
+      "latency_ms": 22.745089700038083,
+      "llm_chosen_eval": true,
       "llm_model": "gemini-flash-lite-latest",
       "passes": [
         "onnx_shape_infer",
         "eliminate_nop_nodes"
       ],
-      "regret": 0.2742656452252021,
-      "search_time_s": 1.718859392000013
+      "regret": -0.32591680057113503,
+      "regret_vs_best_known": 0.16722632718045868,
+      "search_time_s": 2.4494853239993972
     },
     "llm_multi_turn": {
+      "compile_ok": true,
       "config": {
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
-        "graph_optimization_level": "extended",
+        "graph_optimization_level": "all",
         "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
+      "constraint_ok": true,
+      "constraints": {
+        "enforced": true,
+        "max_latency_ms": null,
+        "min_cosine": 0.99,
+        "ok": true,
+        "violations": []
+      },
+      "eligible_found": true,
       "evals": 3,
-      "fidelity": null,
-      "latency_ms": 17.367624001053628,
+      "fallback_count": 0,
+      "fidelity": {
+        "cosine_similarity": 0.999999999999982,
+        "input_source": "synthetic",
+        "mae": 3.151195123791695e-07,
+        "max_abs_error": 1.9073486328125e-06,
+        "max_relative_l2_error": 2.0989016481488412e-07,
+        "mean_cosine_similarity": 0.999999999999982,
+        "mean_mae": 3.151195123791695e-07,
+        "min_cosine_similarity": 0.9999999999999785,
+        "min_output_cosine_similarity": 0.9999999999999785,
+        "samples": 20,
+        "seed": 0
+      },
+      "latency_ms": 24.43365379995158,
+      "llm_chosen_evals": 3,
       "llm_model": "gemini-flash-lite-latest",
       "passes": [
         "onnx_shape_infer",
         "eliminate_nop_nodes"
       ],
-      "regret": 0.2742656452252021,
-      "search_time_s": 4.870965655998589
+      "regret": -0.2758737932266309,
+      "regret_vs_best_known": 0.2538796004162862,
+      "search_time_s": 6.863606561999404
     },
     "oracle": {
+      "compile_ok": true,
       "config": {
         "enable_mem_pattern": false,
         "execution_mode": "sequential",
         "execution_provider": "CPUExecutionProvider",
         "graph_optimization_level": "extended",
-        "inter_op_num_threads": 2,
+        "inter_op_num_threads": 1,
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
+      "constraint_ok": true,
+      "constraints": {
+        "enforced": true,
+        "max_latency_ms": null,
+        "min_cosine": 0.99,
+        "ok": true,
+        "violations": []
+      },
       "evals": 256,
-      "fidelity": null,
-      "latency_ms": 13.62951600094675,
+      "fidelity": {
+        "cosine_similarity": 0.999999999999982,
+        "input_source": "synthetic",
+        "mae": 3.151195123791695e-07,
+        "max_abs_error": 1.9073486328125e-06,
+        "max_relative_l2_error": 2.0989016481488412e-07,
+        "mean_cosine_similarity": 0.999999999999982,
+        "mean_mae": 3.151195123791695e-07,
+        "min_cosine_similarity": 0.9999999999999785,
+        "min_output_cosine_similarity": 0.9999999999999785,
+        "samples": 20,
+        "seed": 0
+      },
+      "latency_ms": 33.74225869938528,
       "regret": 0.0,
+      "regret_vs_best_known": 0.7315760549579376,
       "search_time_s": 316.81723729199996
     },
     "ort_default": {
+      "compile_ok": true,
       "config": {
         "enable_mem_pattern": true,
         "execution_mode": "sequential",
@@ -101,13 +217,35 @@
         "intra_op_num_threads": 0,
         "precision": "fp32"
       },
+      "constraint_ok": true,
+      "constraints": {
+        "enforced": true,
+        "max_latency_ms": null,
+        "min_cosine": 0.99,
+        "ok": true,
+        "violations": []
+      },
       "evals": 1,
-      "fidelity": null,
-      "latency_ms": 23.736179999104934,
-      "regret": 0.7415277253760252,
+      "fidelity": {
+        "cosine_similarity": 1.0,
+        "input_source": "synthetic",
+        "mae": 0.0,
+        "max_abs_error": 0.0,
+        "max_relative_l2_error": 0.0,
+        "mean_cosine_similarity": 1.0,
+        "mean_mae": 0.0,
+        "min_cosine_similarity": 0.9999999999999998,
+        "min_output_cosine_similarity": 0.9999999999999998,
+        "samples": 20,
+        "seed": 0
+      },
+      "latency_ms": 27.61467459922642,
+      "regret": -0.18159970127519934,
+      "regret_vs_best_known": 0.41712236064228797,
       "search_time_s": 1.1789669899999353
     },
     "random_search": {
+      "compile_ok": true,
       "config": {
         "enable_mem_pattern": false,
         "execution_mode": "parallel",
@@ -117,14 +255,59 @@
         "intra_op_num_threads": 4,
         "precision": "fp32"
       },
+      "constraint_ok": true,
+      "constraints": {
+        "enforced": true,
+        "max_latency_ms": null,
+        "min_cosine": 0.99,
+        "ok": true,
+        "violations": []
+      },
       "evals": 12,
-      "fidelity": null,
-      "latency_ms": 18.729496998275863,
-      "regret": 0.37418650794165037,
+      "fidelity": {
+        "cosine_similarity": 0.999999999999982,
+        "input_source": "synthetic",
+        "mae": 3.151195123791695e-07,
+        "max_abs_error": 1.9073486328125e-06,
+        "max_relative_l2_error": 2.0989016481488412e-07,
+        "mean_cosine_similarity": 0.999999999999982,
+        "mean_mae": 3.151195123791695e-07,
+        "min_cosine_similarity": 0.9999999999999785,
+        "min_output_cosine_similarity": 0.9999999999999785,
+        "samples": 20,
+        "seed": 0
+      },
+      "latency_ms": 19.486443348978355,
+      "regret": -0.42249143655183463,
+      "regret_vs_best_known": 0.0,
       "search_time_s": 3.721482640999966
     }
   },
   "metric": "p95",
   "model": "experiments/models/resnet18.onnx",
+  "reference": {
+    "config": {
+      "enable_mem_pattern": false,
+      "execution_mode": "parallel",
+      "execution_provider": "CPUExecutionProvider",
+      "graph_optimization_level": "extended",
+      "inter_op_num_threads": 2,
+      "intra_op_num_threads": 4,
+      "precision": "fp32"
+    },
+    "kind": "best_known_after_matched_remeasure",
+    "latency_ms": 19.486443348978355,
+    "source_method": "random_search",
+    "sweep_winner_config": {
+      "enable_mem_pattern": false,
+      "execution_mode": "sequential",
+      "execution_provider": "CPUExecutionProvider",
+      "graph_optimization_level": "extended",
+      "inter_op_num_threads": 1,
+      "intra_op_num_threads": 4,
+      "precision": "fp32"
+    },
+    "sweep_winner_remeasured_ms": null
+  },
   "space_size": 256
 }
