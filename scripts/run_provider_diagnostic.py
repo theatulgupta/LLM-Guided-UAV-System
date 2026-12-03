@@ -1,7 +1,8 @@
-"""Targeted diagnostic experiment: Gemini Flash Lite on Swin-T and YOLOv8n (Old vs New GraphContext)."""
+"""Targeted provider diagnostic: Swin-T and YOLOv8n (Old vs New GraphContext)."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -17,11 +18,10 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from compiler.graph.graph_loader import load_graph
 from compiler.graph.graph_summary import summarize_graph
+from compiler.llm.llm_client import resolve_provider_config
 from compiler.llm.prompts import SYSTEM_PROMPT, allowlist_block, format_history_feedback, probe_hardware_summary, user_prompt as build_user_prompt
 from compiler.schema_validate import SchemaError, validate_llm_proposal
 
-GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
-GEMINI_MODEL = "gemini-flash-lite-latest"
 MODELS = [
     ("swin_t", Path("experiments/models/swin_t.onnx")),
     ("yolov8n", Path("experiments/models/yolov8n.onnx")),
@@ -30,15 +30,17 @@ ATTEMPTS_PER_CONDITION = 3
 MAX_TRANSPORT_RETRIES = 2
 
 
-def _call_gemini(
+def _call_chat(
     system_prompt: str,
     user_prompt: str,
+    *,
+    base_url: str,
     api_key: str,
-    model: str = GEMINI_MODEL,
+    model: str,
     temperature: float = 0.0,
 ) -> dict[str, Any]:
-    """Call Gemini OpenAI-compatible chat endpoint with transport retry handling."""
-    url = f"{GEMINI_BASE_URL.rstrip('/')}/chat/completions"
+    """Call an OpenAI-compatible chat endpoint with transport retry handling."""
+    url = f"{base_url.rstrip('/')}/chat/completions"
     payload = {
         "model": model,
         "temperature": temperature,
@@ -188,15 +190,27 @@ def _build_old_prompt(summary: Any) -> str:
 
 
 def main() -> int:
-    api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
-    if not api_key:
-        print("Error: GEMINI_API_KEY is required.", file=sys.stderr)
+    parser = argparse.ArgumentParser(description="Run targeted provider diagnostic on Swin-T and YOLOv8n")
+    parser.add_argument("--provider", default="gemini", help="Provider preset or custom OpenAI-compatible name")
+    parser.add_argument("--base-url", default="")
+    parser.add_argument("--model", default="")
+    parser.add_argument("--out", default="")
+    args = parser.parse_args()
+
+    try:
+        base_url, model_name, api_key = resolve_provider_config(
+            args.provider,
+            model=args.model,
+            base_url=args.base_url,
+        )
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         return 2
 
     records: list[dict[str, Any]] = []
     summary_rows: list[dict[str, Any]] = []
 
-    for model_name, model_path in MODELS:
+    for model_key, model_path in MODELS:
         graph_summary = summarize_graph(load_graph(model_path))
         old_prompt = _build_old_prompt(graph_summary)
         new_prompt = build_user_prompt(graph_summary, history_feedback=None)
@@ -208,7 +222,13 @@ def main() -> int:
             allowlist_fail_count = 0
 
             for attempt_idx in range(1, ATTEMPTS_PER_CONDITION + 1):
-                api_res = _call_gemini(SYSTEM_PROMPT, user_prompt, api_key=api_key)
+                api_res = _call_chat(
+                    SYSTEM_PROMPT,
+                    user_prompt,
+                    base_url=base_url,
+                    api_key=api_key,
+                    model=model_name,
+                )
                 eval_res = _evaluate_response(api_res["raw_response"], api_res)
 
                 cls = eval_res["failure_classification"]
@@ -222,14 +242,14 @@ def main() -> int:
                     allowlist_fail_count += 1
 
                 records.append({
-                    "model": model_name,
+                    "model": model_key,
                     "model_path": str(model_path),
                     "context_type": context_type,
                     "attempt": attempt_idx,
                     "prompt_chars": len(user_prompt),
                     "prompt_tokens": api_res["prompt_tokens"],
                     "completion_tokens": api_res["completion_tokens"],
-                    "api_model": GEMINI_MODEL,
+                    "api_model": model_name,
                     "api_success": api_res["api_success"],
                     "http_status": api_res["http_status"],
                     "retries": api_res["retries"],
@@ -242,12 +262,12 @@ def main() -> int:
                     "validation_error": eval_res["validation_error"],
                 })
                 print(
-                    f"[{model_name} | {context_type} | attempt {attempt_idx}/{ATTEMPTS_PER_CONDITION}] "
+                    f"[{model_key} | {context_type} | attempt {attempt_idx}/{ATTEMPTS_PER_CONDITION}] "
                     f"status={api_res['http_status']} cls={cls} retries={api_res['retries']}"
                 )
 
             summary_rows.append({
-                "model": model_name,
+                "model": model_key,
                 "context": context_type,
                 "valid": valid_count,
                 "attempts": ATTEMPTS_PER_CONDITION,
@@ -257,13 +277,14 @@ def main() -> int:
                 "prompt_chars": len(user_prompt),
             })
 
-    out_path = Path("experiments/results/diagnostic_gemini_flash_lite.json")
+    out_path = Path(args.out or f"experiments/results/diagnostic_{args.provider.strip().lower()}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(
         json.dumps(
             {
-                "experiment": "targeted_gemini_flash_lite_diagnostic",
-                "api_model": GEMINI_MODEL,
+                "experiment": f"targeted_{args.provider.strip().lower()}_diagnostic",
+                "provider": args.provider,
+                "api_model": model_name,
                 "temperature": 0.0,
                 "summary": summary_rows,
                 "attempts": records,

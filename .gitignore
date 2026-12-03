@@ -29,7 +29,10 @@ build/
 
 # Datasets & simulation logs
 data/
+runs/
 experiments/results/sitl_logs/
+experiments/backups/
+experiments/data/
 
 # ROS 2 workspaces
 ros2_ws/build/
@@ -47,4 +50,3 @@ third_party/Micro-XRCE-DDS-Agent/
 .DS_Store
 *.swp
 *.swo
-experiments/data/

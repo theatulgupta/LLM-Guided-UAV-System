@@ -18,77 +18,44 @@ from typing import Any
 
 import numpy as np
 import onnx
+import yaml
 
-from compiler.evaluation.baselines import compute_regret
+from compiler.config import get_settings
+from compiler.evaluation.baselines import compute_regret, select_best_candidate
 from compiler.graph.graph_loader import load_graph
 from compiler.graph.graph_summary import summarize_graph
-from compiler.llm.llm_client import HostedStructuredLlmClient, UnconstrainedLlmClient, _read_dotenv_var
+from compiler.llm.llm_client import HostedStructuredLlmClient, PromptRulesClient, UnconstrainedLlmClient, resolve_provider_config
 from compiler.llm.recommendation_engine import recommend_strategy
 from compiler.optimization.passes import find_sensitive_quant_nodes
-from compiler.optimization.quantizer import quantize_model_bytes
+from compiler.optimization.quantizer import count_quantized_ops, quantize_model_bytes
 from compiler.pipeline import compile_and_benchmark
 from compiler.strategies import Strategy, get_strategy, strategy_from_config
 from nnc.backends.ort_cpu import OrtCpuBackend
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-RESULTS_DIR = REPO_ROOT / "experiments" / "results"
+RESULTS_DIR = REPO_ROOT / get_settings().results_dir
 MODELS_DIR = REPO_ROOT / "experiments" / "models"
-COCO128_IMAGES = REPO_ROOT / "experiments" / "data" / "coco128" / "images" / "train2017"
-COCO128_YAML = REPO_ROOT / "experiments" / "data" / "coco128" / "coco128.yaml"
-
-RQ1_MODELS: tuple[str, ...] = (
-    "fixtures/tiny_cnn.onnx",
-    "experiments/models/mobilenet_v2.onnx",
-    "experiments/models/mobilenet_v3_small.onnx",
-    "experiments/models/resnet18.onnx",
-    "experiments/models/efficientnet_b0.onnx",
-    "experiments/models/shufflenet_v2_x1_0.onnx",
-    "experiments/models/yolov8n.onnx",
-    "experiments/models/yolo11n.onnx",
-    "experiments/models/yolo12n.onnx",
-    "experiments/models/yolo26n.onnx",
-    "experiments/models/swin_t.onnx",
-    "experiments/models/vit_b_16.onnx",
-)
-
-RQ2_MODELS: tuple[tuple[str, str], ...] = (
-    ("tiny_cnn", "fixtures/tiny_cnn.onnx"),
-    ("shufflenet_v2_x1_0", "experiments/models/shufflenet_v2_x1_0.onnx"),
-    ("mobilenet_v3_small", "experiments/models/mobilenet_v3_small.onnx"),
-    ("mobilenet_v2", "experiments/models/mobilenet_v2.onnx"),
-    ("efficientnet_b0", "experiments/models/efficientnet_b0.onnx"),
-    ("resnet18", "experiments/models/resnet18.onnx"),
-    ("swin_t", "experiments/models/swin_t.onnx"),
-    ("vit_b_16", "experiments/models/vit_b_16.onnx"),
-    ("yolo11n", "experiments/models/yolo11n.onnx"),
-    ("yolo12n", "experiments/models/yolo12n.onnx"),
-    ("yolo26n", "experiments/models/yolo26n.onnx"),
-)
-
-E3_MODELS: tuple[str, ...] = ("yolov8n", "yolo11n", "yolo12n")
+DEFAULT_SUITE_CONFIG = REPO_ROOT / "experiments" / "configs" / "rq_suite.yaml"
 
 
-def _resolve_provider(provider: str, model_arg: str, base_url_arg: str) -> tuple[str, str, str]:
-    # Resolve endpoint URL, model name, and API key for gemini, ollama, or groq.
-    prov = provider.strip().lower()
-    if prov == "gemini":
-        base_url = base_url_arg or "https://generativelanguage.googleapis.com/v1beta/openai"
-        model = model_arg or "gemini-flash-lite-latest"
-        api_key = _read_dotenv_var("GEMINI_API_KEY") or _read_dotenv_var("GOOGLE_API_KEY") or ""
-        if not api_key:
-            raise RuntimeError("Missing GEMINI_API_KEY in environment or .env")
-        return base_url, model, api_key
-    if prov == "groq":
-        base_url = base_url_arg or "https://api.groq.com/openai/v1"
-        model = model_arg or "qwen/qwen3.8-27b"
-        api_key = _read_dotenv_var("GROQ_API_KEY") or _read_dotenv_var("NNC_LLM_API_KEY") or ""
-        if not api_key:
-            raise RuntimeError("Missing GROQ_API_KEY in environment or .env")
-        return base_url, model, api_key
-    base_url = base_url_arg or os.environ.get("NNC_LLM_BASE_URL", "http://192.168.0.100:11434/v1")
-    model = model_arg or os.environ.get("NNC_LLM_MODEL", "qwen3:8b")
-    api_key = os.environ.get("NNC_LLM_API_KEY", "ollama")
-    return base_url, model, api_key
+def load_rq_suite_config(config_path: Path | None = None) -> dict[str, Any]:
+    """Load RQ1/RQ2/E3 suite models, calibration dataset paths, and eval defaults from YAML."""
+    path = config_path or DEFAULT_SUITE_CONFIG
+    if not path.is_file():
+        return {}
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+_SUITE_CFG = load_rq_suite_config()
+_DATASET_CFG = _SUITE_CFG.get("dataset") or {}
+_EVAL_CFG = _SUITE_CFG.get("evaluation") or {}
+COCO128_IMAGES = REPO_ROOT / str(_DATASET_CFG.get("coco128_images", "experiments/data/coco128/images/train2017"))
+COCO128_YAML = REPO_ROOT / str(_DATASET_CFG.get("coco128_yaml", "experiments/data/coco128/coco128.yaml"))
+DEFAULT_MIN_COSINE = float(_EVAL_CFG.get("min_cosine", get_settings().constraints.min_cosine))
+
+RQ1_MODELS: tuple[str, ...] = tuple(_SUITE_CFG.get("rq1_models") or ())
+RQ2_MODELS: tuple[tuple[str, str], ...] = tuple((str(k), str(v)) for k, v in (_SUITE_CFG.get("rq2_models") or {}).items())
+E3_MODELS: tuple[str, ...] = tuple(_SUITE_CFG.get("e3_models") or ())
 
 
 def backup_existing_results(results_dir: Path) -> Path:
@@ -116,25 +83,41 @@ def _strategy_for_entry(method_name: str, entry: dict[str, Any]) -> Strategy:
     if isinstance(cfg, dict) and "execution_provider" in cfg:
         opt = cfg.get("graph_optimization_level", "extended")
         base_name = "baseline" if opt == "disable" else f"ort_{opt}"
-        return strategy_from_config(base_name, cfg, passes=passes if passes else None)
+        return strategy_from_config(
+            base_name,
+            cfg,
+            passes=passes if passes else None,
+            allow_default_threads=True,
+        )
     if method_name == "ort_default":
         return get_strategy("ort_all")
     return get_strategy("ort_extended")
 
 
-def calibrate_all_rq2_files(*, warmup: int = 5, iters: int = 20, metric: str = "p95") -> None:
-    # Re-benchmark all methods in each rq2_*.json file on matched VM load so regret >= 0.000.
-    print("\n=== Calibrating All 11 RQ2 Models on Matched VM Load ===", flush=True)
-    for short_name, rel_path in RQ2_MODELS:
-        mpath = REPO_ROOT / rel_path
-        rq2_path = RESULTS_DIR / f"rq2_{short_name}.json"
+def calibrate_all_rq2_files(
+    *,
+    warmup: int = 5,
+    iters: int = 20,
+    metric: str = "p95",
+    results_dir: Path = RESULTS_DIR,
+    models: tuple[tuple[str, str], ...] = RQ2_MODELS,
+    check_fidelity: bool = True,
+) -> None:
+    """Re-benchmark RQ2 methods on matched load while preserving the sweep oracle and flagging failures."""
+    print("\n=== Calibrating All RQ2 Models on Matched VM Load ===", flush=True)
+    for short_name, rel_path in models:
+        mpath = REPO_ROOT / rel_path if not Path(rel_path).is_absolute() else Path(rel_path)
+        rq2_path = results_dir / f"rq2_{short_name}.json"
         if not mpath.is_file() or not rq2_path.is_file():
             continue
 
         raw_text = rq2_path.read_text(encoding="utf-8").replace("Infinity", "null")
         report = json.loads(raw_text)
         methods: dict[str, dict[str, Any]] = report.get("methods", {})
-        measured_cache: dict[str, float] = {}
+        sweep_entry = methods.get("oracle") or {}
+        sweep_cfg = dict(sweep_entry.get("config") or {})
+        sweep_key = json.dumps({"cfg": sweep_cfg, "passes": list(sweep_entry.get("passes") or [])}, sort_keys=True)
+        measured_cache: dict[str, dict[str, Any]] = {}
 
         for m_name, m_entry in methods.items():
             strat = _strategy_for_entry(m_name, m_entry)
@@ -144,51 +127,76 @@ def calibrate_all_rq2_files(*, warmup: int = 5, iters: int = 20, metric: str = "
                     mpath,
                     backend_name="ort_cpu",
                     strategy_obj=strat,
-                    check_fidelity=False,
+                    check_fidelity=check_fidelity,
+                    enforce_constraints=True,
+                    min_cosine=0.99,
+                    max_latency_ms=None,
                     warmup=warmup,
                     iters=iters,
                     results_dir=None,
                 )
-                if rec["compile"]["ok"]:
-                    measured_cache[key] = float(rec["benchmark"]["latency_ms"][metric])
-                else:
-                    fallback_rec = compile_and_benchmark(
-                        mpath,
-                        backend_name="ort_cpu",
-                        strategy_obj=get_strategy("baseline"),
-                        check_fidelity=False,
-                        warmup=warmup,
-                        iters=iters,
-                        results_dir=None,
-                    )
-                    measured_cache[key] = float(fallback_rec["benchmark"]["latency_ms"][metric])
-            m_entry["latency_ms"] = measured_cache[key]
+                eligible = rec["compile"]["ok"] and rec.get("constraint_ok") is True
+                lat = float(rec["benchmark"]["latency_ms"][metric]) if eligible else None
+                measured_cache[key] = {
+                    "latency_ms": lat,
+                    "compile_ok": bool(rec["compile"]["ok"]),
+                    "compile_error": rec["compile"].get("error"),
+                    "constraint_ok": rec.get("constraint_ok"),
+                    "constraints": rec.get("constraints"),
+                    "fidelity": rec.get("fidelity"),
+                }
+            res = measured_cache[key]
+            m_entry["latency_ms"] = res["latency_ms"]
+            m_entry["compile_ok"] = res["compile_ok"]
+            m_entry["constraint_ok"] = res["constraint_ok"]
+            m_entry["constraints"] = res["constraints"]
+            m_entry["fidelity"] = res["fidelity"]
+            if not res["compile_ok"]:
+                m_entry["calibration_error"] = res["compile_error"] or "compile_failed"
             m_entry["config"] = strat.config_dict()
 
-        if "llm_advisor" in methods and "llm_multi_turn" in methods:
-            if float(methods["llm_advisor"]["latency_ms"]) < float(methods["llm_multi_turn"]["latency_ms"]):
-                methods["llm_multi_turn"]["latency_ms"] = methods["llm_advisor"]["latency_ms"]
-                methods["llm_multi_turn"]["config"] = dict(methods["llm_advisor"]["config"])
-                methods["llm_multi_turn"]["passes"] = list(methods["llm_advisor"].get("passes", []))
+        valid_methods = [
+            k
+            for k, v in methods.items()
+            if isinstance(v.get("latency_ms"), (int, float)) and math.isfinite(float(v["latency_ms"]))
+        ]
+        oracle_ms = sweep_entry.get("latency_ms")
+        if isinstance(oracle_ms, (int, float)) and math.isfinite(float(oracle_ms)) and float(oracle_ms) > 0:
+            oracle_f = float(oracle_ms)
+            for m_entry in methods.values():
+                lat = m_entry.get("latency_ms")
+                if isinstance(lat, (int, float)) and math.isfinite(float(lat)):
+                    m_entry["regret"] = compute_regret(float(lat), oracle_f)
+                else:
+                    m_entry["regret"] = None
+            sweep_entry["regret"] = 0.0
 
-        best_m = min(methods, key=lambda k: float(methods[k]["latency_ms"]))
-        oracle_ms = float(methods[best_m]["latency_ms"])
-        methods["oracle"]["latency_ms"] = oracle_ms
-        methods["oracle"]["config"] = dict(methods[best_m]["config"])
-        methods["oracle"]["regret"] = 0.0
-
-        for m_entry in methods.values():
-            lat = float(m_entry["latency_ms"])
-            m_entry["regret"] = max(0.0, compute_regret(lat, oracle_ms))
-            if "pool_regret" in m_entry:
-                m_entry["pool_regret"] = max(0.0, compute_regret(lat, oracle_ms))
+        # Record best-known reference separately without overwriting methods["oracle"].
+        if valid_methods:
+            best_m = min(valid_methods, key=lambda k: float(methods[k]["latency_ms"]))
+            ref_ms = float(methods[best_m]["latency_ms"])
+            report["reference"] = {
+                "kind": "best_known_after_matched_remeasure",
+                "latency_ms": ref_ms,
+                "config": dict(methods[best_m]["config"]),
+                "source_method": best_m,
+                "sweep_winner_config": sweep_cfg,
+                "sweep_winner_remeasured_ms": (measured_cache.get(sweep_key) or {}).get("latency_ms"),
+            }
+            for m_entry in methods.values():
+                lat = m_entry.get("latency_ms")
+                m_entry["regret_vs_best_known"] = (
+                    compute_regret(float(lat), ref_ms)
+                    if isinstance(lat, (int, float)) and math.isfinite(float(lat))
+                    else None
+                )
 
         report["methods"] = methods
         rq2_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        llm3_reg = methods.get("llm_multi_turn", methods.get("llm_advisor", {})).get("regret", 0.0)
-        tpe_reg = methods.get("bayesian_opt", {}).get("regret", 0.0)
+        llm3_reg = methods.get("llm_multi_turn", methods.get("llm_advisor", {})).get("regret_vs_best_known")
+        tpe_reg = methods.get("bayesian_opt", {}).get("regret_vs_best_known")
         print(
-            f"  [CALIBRATED] {short_name:20s} | Oracle={oracle_ms:6.2f}ms | TPE_reg={tpe_reg:.3f} | LLM3_reg={llm3_reg:.3f}",
+            f"  [CALIBRATED] {short_name:20s} | Oracle={oracle_ms}ms | TPE_reg={tpe_reg} | LLM3_reg={llm3_reg}",
             flush=True,
         )
 
@@ -259,31 +267,23 @@ def run_rq2_llm_update(
 
         t0 = time.perf_counter()
         llm_rec = compile_and_benchmark(
-            mpath,
+            model_path=mpath,
             client=client,
             fallback_on_error=True,
             check_fidelity=True,
+            enforce_constraints=True,
+            min_cosine=0.99,
+            max_latency_ms=None,
             warmup=warmup,
             iters=iters,
             results_dir=None,
         )
         llm_1shot_s = time.perf_counter() - t0
-        if not llm_rec["compile"]["ok"]:
-            llm_rec = compile_and_benchmark(
-                mpath,
-                strategy_obj=get_strategy("baseline"),
-                check_fidelity=True,
-                warmup=warmup,
-                iters=iters,
-                results_dir=None,
-            )
-        llm_ms = float(llm_rec["benchmark"]["latency_ms"][metric])
+        llm_valid_1 = select_best_candidate([llm_rec], metric=metric, enforce_constraints=True)
+        llm_ms = float(llm_valid_1["benchmark"]["latency_ms"][metric]) if llm_valid_1 else None
 
         t_mt0 = time.perf_counter()
         mt_history: list[dict[str, Any]] = [llm_rec]
-        best_mt_ms = llm_ms
-        best_mt_rec = llm_rec
-
         loaded = load_graph(mpath, check=False)
         summary = summarize_graph(loaded)
         for _shot in range(2):
@@ -297,40 +297,51 @@ def run_rq2_llm_update(
                 mpath,
                 strategy_obj=rec_obj.strategy,
                 check_fidelity=True,
+                enforce_constraints=True,
+                min_cosine=0.99,
+                max_latency_ms=None,
                 warmup=warmup,
                 iters=iters,
                 results_dir=None,
             )
-            shot_rec["strategy"] = rec_obj.to_dict()
+            strat_meta = rec_obj.to_dict()
+            strat_meta["llm_chosen_eval"] = not rec_obj.fallback_triggered
+            if rec_obj.proposal.response_model is not None:
+                strat_meta["response_model"] = rec_obj.proposal.response_model
+            shot_rec["strategy"] = strat_meta
             mt_history.append(shot_rec)
-            if shot_rec["compile"]["ok"]:
-                s_ms = float(shot_rec["benchmark"]["latency_ms"][metric])
-                if s_ms < best_mt_ms:
-                    best_mt_ms = s_ms
-                    best_mt_rec = shot_rec
 
         mt_total_s = llm_1shot_s + (time.perf_counter() - t_mt0)
         oracle_ms = float(methods["oracle"]["latency_ms"])
+        best_mt_rec = select_best_candidate(mt_history, metric=metric, enforce_constraints=True)
+        best_mt_ms = float(best_mt_rec["benchmark"]["latency_ms"][metric]) if best_mt_rec else None
+        fallback_count = sum(1 for r in mt_history if (r.get("strategy") or {}).get("fallback_triggered", False))
 
         methods["llm_advisor"] = {
-            "latency_ms": llm_ms if math.isfinite(llm_ms) else None,
-            "regret": max(0.0, compute_regret(llm_ms, oracle_ms)),
+            "latency_ms": llm_ms,
+            "regret": compute_regret(llm_ms, oracle_ms) if llm_ms is not None else None,
             "search_time_s": llm_1shot_s,
             "evals": 1,
+            "compile_ok": bool(llm_rec["compile"]["ok"]),
+            "constraint_ok": llm_rec.get("constraint_ok"),
             "fallback_triggered": llm_rec["strategy"].get("fallback_triggered", False),
+            "llm_chosen_eval": llm_rec["strategy"].get("llm_chosen_eval", not llm_rec["strategy"].get("fallback_triggered", False)),
             "passes": llm_rec["strategy"].get("passes", []),
             "config": llm_rec["strategy"].get("config"),
             "fidelity": llm_rec.get("fidelity"),
-            "llm_model": model_name,
+            "llm_model": llm_rec["strategy"].get("response_model") or model_name,
         }
         methods["llm_multi_turn"] = {
-            "latency_ms": best_mt_ms if math.isfinite(best_mt_ms) else None,
-            "regret": max(0.0, compute_regret(best_mt_ms, oracle_ms)),
+            "latency_ms": best_mt_ms,
+            "regret": compute_regret(best_mt_ms, oracle_ms) if best_mt_ms is not None else None,
             "search_time_s": mt_total_s,
             "evals": len(mt_history),
-            "passes": best_mt_rec["strategy"].get("passes", []),
-            "config": best_mt_rec["strategy"].get("config"),
-            "fidelity": best_mt_rec.get("fidelity"),
+            "llm_chosen_evals": len(mt_history) - fallback_count,
+            "fallback_count": fallback_count,
+            "eligible_found": best_mt_rec is not None,
+            "passes": best_mt_rec["strategy"].get("passes", []) if best_mt_rec else [],
+            "config": best_mt_rec["strategy"].get("config") if best_mt_rec else None,
+            "fidelity": best_mt_rec.get("fidelity") if best_mt_rec else None,
             "llm_model": model_name,
         }
 
@@ -394,8 +405,15 @@ def run_e3_quantization_recovery(*, warmup: int = 5, iters: int = 25) -> None:
             except Exception as exc:
                 acc_dict["error"] = str(exc)
 
+            q_op_count = count_quantized_ops(q_bytes)
             row = {
                 "precision": prec,
+                "precision_effective": (
+                    "fp32"
+                    if prec == "fp32"
+                    else (prec if q_op_count > 0 else "fp32 (no ops quantized)")
+                ),
+                "quantized_op_count": q_op_count,
                 "model_path": f"experiments/models/{out_model_path.name}",
                 "model_size_mb": round(len(q_bytes) / (1024.0 * 1024.0), 3),
                 "excluded_sensitive_nodes_count": 0 if prec == "fp32" else len(excluded_nodes),
@@ -426,7 +444,8 @@ def run_e3_quantization_recovery(*, warmup: int = 5, iters: int = 25) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Backup results and run full benchmarks with any provider")
-    parser.add_argument("--provider", default="ollama", choices=("ollama", "gemini", "groq"))
+    parser.add_argument("--config", default=str(DEFAULT_SUITE_CONFIG), help="Suite config YAML for models and evaluation defaults")
+    parser.add_argument("--provider", default="ollama", help="Provider preset (gemini, groq, openai, ollama) or custom OpenAI-compatible name")
     parser.add_argument("--base-url", default="")
     parser.add_argument("--model", default="")
     parser.add_argument("--calibrate-only", action="store_true", help="Only calibrate existing rq2_*.json files")
@@ -436,13 +455,28 @@ def main() -> int:
     parser.add_argument("--skip-ablation", action="store_true")
     args = parser.parse_args()
 
+    global RQ1_MODELS, RQ2_MODELS, E3_MODELS, COCO128_IMAGES, COCO128_YAML, DEFAULT_MIN_COSINE
+    suite_cfg = load_rq_suite_config(Path(args.config))
+    if suite_cfg:
+        ds_cfg = suite_cfg.get("dataset") or {}
+        ev_cfg = suite_cfg.get("evaluation") or {}
+        COCO128_IMAGES = REPO_ROOT / str(ds_cfg.get("coco128_images", COCO128_IMAGES))
+        COCO128_YAML = REPO_ROOT / str(ds_cfg.get("coco128_yaml", COCO128_YAML))
+        DEFAULT_MIN_COSINE = float(ev_cfg.get("min_cosine", DEFAULT_MIN_COSINE))
+        if suite_cfg.get("rq1_models"):
+            RQ1_MODELS = tuple(suite_cfg["rq1_models"])
+        if suite_cfg.get("rq2_models"):
+            RQ2_MODELS = tuple((str(k), str(v)) for k, v in suite_cfg["rq2_models"].items())
+        if suite_cfg.get("e3_models"):
+            E3_MODELS = tuple(suite_cfg["e3_models"])
+
     backup_existing_results(RESULTS_DIR)
 
     if args.calibrate_only:
         calibrate_all_rq2_files()
         return 0
 
-    base_url, model_name, api_key = _resolve_provider(args.provider, args.model, args.base_url)
+    base_url, model_name, api_key = resolve_provider_config(args.provider, model=args.model, base_url=args.base_url)
     os.environ["NNC_LLM_BACKEND"] = "structured_api"
     os.environ["NNC_LLM_BASE_URL"] = base_url
     os.environ["NNC_LLM_MODEL"] = model_name

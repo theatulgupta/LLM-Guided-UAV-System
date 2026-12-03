@@ -2,12 +2,22 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "NNCLlmProposal",
   "type": "object",
-  "required": ["strategy", "rationale", "source"],
+  "required": [
+    "strategy",
+    "config",
+    "rationale",
+    "source"
+  ],
   "additionalProperties": false,
   "properties": {
     "strategy": {
       "type": "string",
-      "enum": ["baseline", "ort_basic", "ort_extended", "ort_all"]
+      "enum": [
+        "baseline",
+        "ort_basic",
+        "ort_extended",
+        "ort_all"
+      ]
     },
     "passes": {
       "type": "array",
@@ -23,6 +33,7 @@
     },
     "config": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "execution_provider",
         "graph_optimization_level",
@@ -32,38 +43,69 @@
         "inter_op_num_threads",
         "enable_mem_pattern"
       ],
-      "additionalProperties": false,
       "properties": {
         "execution_provider": {
           "type": "string",
-          "enum": ["CPUExecutionProvider", "XNNPACKExecutionProvider", "TensorRTExecutionProvider"]
+          "enum": [
+            "CPUExecutionProvider"
+          ]
         },
         "graph_optimization_level": {
           "type": "string",
-          "enum": ["disable", "basic", "extended", "all"]
+          "enum": [
+            "disable",
+            "basic",
+            "extended",
+            "all"
+          ]
         },
         "precision": {
           "type": "string",
-          "enum": ["fp32", "int8_dynamic", "int8_static", "fp16"]
+          "enum": [
+            "fp32",
+            "int8_dynamic",
+            "int8_static"
+          ]
         },
         "execution_mode": {
           "type": "string",
-          "enum": ["sequential", "parallel"]
+          "enum": [
+            "sequential",
+            "parallel"
+          ]
         },
         "intra_op_num_threads": {
           "type": "integer",
-          "enum": [0, 1, 2, 4, 8]
+          "enum": [
+            1,
+            2,
+            4,
+            8
+          ]
         },
         "inter_op_num_threads": {
           "type": "integer",
-          "enum": [0, 1, 2]
+          "enum": [
+            1,
+            2
+          ]
         },
         "enable_mem_pattern": {
-          "type": "boolean"
+          "type": "boolean",
+          "enum": [
+            true,
+            false
+          ]
         }
       }
     },
-    "rationale": { "type": "string", "minLength": 1 },
-    "source": { "type": "string", "minLength": 1 }
+    "rationale": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    }
   }
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import os
 import platform
 import shlex
@@ -10,7 +11,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from nnc.backends.tensorrt import nvidia_probe
+from nnc.backends.tensorrt import jetson_probe, nvidia_probe
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -86,6 +87,47 @@ def run_ros2(args: list[str], *, timeout: float = 8.0, extra_setup: Path | None 
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"cmd": argv, "ok": False, "error": str(exc)}
     return _finished(argv, completed)
+
+
+def jetson_power_mode() -> str | None:
+    """Return current Jetson power mode (`nvpmodel -q`), or None when unavailable."""
+    is_jetson, _ = jetson_probe()
+    if not is_jetson or shutil.which("nvpmodel") is None:
+        return None
+    try:
+        completed = subprocess.run(["nvpmodel", "-q"], capture_output=True, text=True, timeout=5.0, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in (completed.stdout or "").splitlines():
+        if "Power Mode" in line:
+            return line.split(":", 1)[-1].strip() or None
+    return None
+
+
+@lru_cache(maxsize=1)
+def probe_host_light() -> dict[str, Any]:
+    """Cached cheap host probe without spawning ROS 2 or Gazebo subprocesses."""
+    gpu_ok, gpu_reason = nvidia_probe()
+    is_jetson, jetson_detail = jetson_probe()
+    try:
+        import onnxruntime as ort
+
+        ort_version = ort.__version__
+        ort_providers = list(ort.get_available_providers())
+    except Exception:  # noqa: BLE001
+        ort_version, ort_providers = None, []
+    return {
+        "platform": {
+            "system": platform.system(),
+            "machine": platform.machine(),
+            "python": platform.python_version(),
+            "release": platform.release(),
+            "cpu_count": os.cpu_count(),
+        },
+        "nvidia": {"present": gpu_ok, "detail": gpu_reason},
+        "jetson": {"present": is_jetson, "detail": jetson_detail, "power_mode": jetson_power_mode()},
+        "onnxruntime": {"version": ort_version, "available_providers": ort_providers},
+    }
 
 
 def probe_host() -> dict[str, Any]:

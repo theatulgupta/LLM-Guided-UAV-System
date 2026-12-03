@@ -1,0 +1,81 @@
+# Default configuration for the Neural Network Compiler (override via NNC_CONFIG env var).
+defaults:
+  objective: "Minimize P95 inference latency under 80 ms while preserving accuracy (cosine_similarity >= 0.99)"
+  results_dir: "experiments/results"
+  preferred_execution_provider: "CPUExecutionProvider"
+
+constraints:
+  enforce_constraints: false
+  min_cosine: 0.99
+  max_latency_ms: 80.0
+
+benchmark:
+  warmup_iterations: 10
+  measured_iterations: 50
+  fidelity_samples: 20
+  seed: 0
+  isolated_rss_warmup: 1
+  isolated_rss_iters: 2
+
+prompts:
+  max_chars: 3200
+  max_history_entries: 4
+  max_notes: 4
+  tiny_graph_max_nodes: 8
+  tiny_model_gflops: 0.05
+  heavy_model_gflops: 2.0
+
+providers:
+  default_backend: "heuristic"
+  request_timeout_s: 120.0
+  max_transport_retries: 3
+  retry_base_delay_s: 6.0
+  retry_max_delay_s: 20.0
+  presets:
+    gemini:
+      base_url: "https://generativelanguage.googleapis.com/v1beta/openai"
+      model: "gemini-flash-lite-latest"
+      env_keys: ["GEMINI_API_KEY", "GOOGLE_API_KEY", "NNC_LLM_API_KEY"]
+      default_key: ""
+    groq:
+      base_url: "https://api.groq.com/openai/v1"
+      model: "qwen/qwen3.8-27b"
+      env_keys: ["GROQ_API_KEY", "NNC_LLM_API_KEY"]
+      default_key: ""
+    openai:
+      base_url: "https://api.openai.com/v1"
+      model: "gpt-4o-mini"
+      env_keys: ["OPENAI_API_KEY", "NNC_LLM_API_KEY"]
+      default_key: ""
+    ollama:
+      base_url: "http://127.0.0.1:11434/v1"
+      model: "qwen3:8b"
+      env_keys: ["NNC_LLM_API_KEY"]
+      default_key: "ollama"
+  fallback_api_key_envs: ["NNC_LLM_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GROQ_API_KEY"]
+  outlines_default_model: "Qwen/Qwen2.5-Coder-1.5B-Instruct"
+
+quantization:
+  default_static_target_hw: [640, 640]
+  dynamic_preprocess_attempts: [false, true]
+  quantized_op_types:
+    - "QuantizeLinear"
+    - "DequantizeLinear"
+    - "DynamicQuantizeLinear"
+    - "DynamicQuantizeMatMul"
+    - "MatMulInteger"
+    - "MatMulIntegerToFloat"
+    - "ConvInteger"
+    - "QLinearConv"
+    - "QLinearMatMul"
+    - "QGemm"
+
+telemetry:
+  source: "auto"
+  interval_s: 0.25
+  throttle_temp_c: 85.0
+  throttle_freq_drop: 0.15
+
+deploy:
+  schema_version: 1
+  trt_cache_dir: "experiments/cache/trt"

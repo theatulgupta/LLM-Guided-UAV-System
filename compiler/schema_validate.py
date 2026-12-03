@@ -10,7 +10,14 @@ import json
 from pathlib import Path
 from typing import Any
 
-from compiler.strategies import ALLOWED_PASS_NAMES, ALLOWED_STRATEGY_NAMES, validate_passes, validate_strategy_config
+from compiler.strategies import (
+    ALLOWED_PASS_NAMES,
+    ALLOWED_STRATEGY_NAMES,
+    proposal_json_schema,
+    search_space,
+    validate_passes,
+    validate_strategy_config,
+)
 
 SCHEMA_DIR = Path(__file__).resolve().parents[1] / "schemas"
 LLM_PROPOSAL_SCHEMA_PATH = SCHEMA_DIR / "llm-proposal.schema.json"
@@ -25,15 +32,38 @@ def load_schema(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def check_schema_consistency() -> None:
+    """Raise SchemaError if schemas/llm-proposal.schema.json drifts from compiler/strategies.py."""
+    on_disk = load_schema(LLM_PROPOSAL_SCHEMA_PATH)
+    expected = proposal_json_schema(require_config=True)
+    if on_disk != expected:
+        raise SchemaError(
+            "schemas/llm-proposal.schema.json is out of date with compiler/strategies.py; "
+            "regenerate it with `python -m compiler schema --write`"
+        )
+
+
 def _try_jsonschema(instance: dict[str, Any], schema: dict[str, Any]) -> None:
     try:
         import jsonschema
     except ImportError:
         return
-    jsonschema.validate(instance=instance, schema=schema)
+    try:
+        jsonschema.validate(instance=instance, schema=schema)
+    except jsonschema.ValidationError as exc:
+        raise SchemaError(f"schema violation: {exc.message}") from exc
 
 
-def validate_llm_proposal(payload: dict[str, Any]) -> dict[str, Any]:
+def validate_llm_proposal(
+    payload: dict[str, Any],
+    *,
+    require_config: bool = True,
+    check_available: bool = True,
+    allow_default_threads: bool = False,
+    allow_ort_defaults: bool | None = None,
+    include_int8_static: bool | None = True,
+) -> dict[str, Any]:
+    use_ort_defaults = allow_default_threads if allow_ort_defaults is None else allow_ort_defaults
     schema = load_schema(LLM_PROPOSAL_SCHEMA_PATH)
     enum = tuple(schema["properties"]["strategy"]["enum"])
     if enum != ALLOWED_STRATEGY_NAMES:
@@ -46,7 +76,7 @@ def validate_llm_proposal(payload: dict[str, Any]) -> dict[str, Any]:
             raise SchemaError(
                 f"schema passes enum {list(pass_enum)} does not match ALLOWED_PASS_NAMES {list(ALLOWED_PASS_NAMES)}"
             )
-    required = schema.get("required", [])
+    required = [key for key in schema.get("required", []) if require_config or key != "config"]
     missing = [key for key in required if key not in payload]
     if missing:
         raise SchemaError(f"LLM proposal missing fields: {missing}")
@@ -63,12 +93,19 @@ def validate_llm_proposal(payload: dict[str, Any]) -> dict[str, Any]:
             validate_passes(payload["passes"])
         except ValueError as exc:
             raise SchemaError(str(exc)) from exc
-    if "config" in payload and payload["config"] is not None:
-        cfg = payload["config"]
+    cfg = payload.get("config")
+    if require_config and not isinstance(cfg, dict):
+        raise SchemaError("config object is required for LLM proposals")
+    if cfg is not None:
         if not isinstance(cfg, dict):
             raise SchemaError("config must be a JSON object")
         try:
-            validate_strategy_config(cfg)
+            validate_strategy_config(
+                cfg,
+                check_available=check_available,
+                allow_default_threads=use_ort_defaults,
+                include_int8_static=include_int8_static,
+            )
         except ValueError as exc:
             raise SchemaError(str(exc)) from exc
     rationale = payload.get("rationale")
@@ -77,7 +114,9 @@ def validate_llm_proposal(payload: dict[str, Any]) -> dict[str, Any]:
         raise SchemaError("rationale must be a non-empty string")
     if not isinstance(source, str) or not source.strip():
         raise SchemaError("source must be a non-empty string")
-    _try_jsonschema(payload, schema)
+    if not use_ort_defaults:
+        check_schema = schema if require_config else {**schema, "required": required}
+        _try_jsonschema(payload, check_schema)
     return payload
 
 

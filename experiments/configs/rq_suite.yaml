@@ -1,0 +1,58 @@
+# Suite manifest for RQ1 schema validity, RQ2 closed-loop regret, E3 quantization, and context ablation.
+dataset:
+  coco128_images: "experiments/data/coco128/images/train2017"
+  coco128_yaml: "experiments/data/coco128/coco128.yaml"
+  calibration_samples: 32
+
+evaluation:
+  min_cosine: 0.99
+  warmup: 5
+  iters: 20
+  e3_iters: 25
+  metric: "p95"
+
+rq1_models:
+  - "fixtures/tiny_cnn.onnx"
+  - "experiments/models/mobilenet_v2.onnx"
+  - "experiments/models/mobilenet_v3_small.onnx"
+  - "experiments/models/resnet18.onnx"
+  - "experiments/models/efficientnet_b0.onnx"
+  - "experiments/models/shufflenet_v2_x1_0.onnx"
+  - "experiments/models/yolov8n.onnx"
+  - "experiments/models/yolo11n.onnx"
+  - "experiments/models/yolo12n.onnx"
+  - "experiments/models/yolo26n.onnx"
+  - "experiments/models/swin_t.onnx"
+  - "experiments/models/vit_b_16.onnx"
+
+rq2_models:
+  tiny_cnn: "fixtures/tiny_cnn.onnx"
+  shufflenet_v2_x1_0: "experiments/models/shufflenet_v2_x1_0.onnx"
+  mobilenet_v3_small: "experiments/models/mobilenet_v3_small.onnx"
+  mobilenet_v2: "experiments/models/mobilenet_v2.onnx"
+  efficientnet_b0: "experiments/models/efficientnet_b0.onnx"
+  resnet18: "experiments/models/resnet18.onnx"
+  swin_t: "experiments/models/swin_t.onnx"
+  vit_b_16: "experiments/models/vit_b_16.onnx"
+  yolo11n: "experiments/models/yolo11n.onnx"
+  yolo12n: "experiments/models/yolo12n.onnx"
+  yolo26n: "experiments/models/yolo26n.onnx"
+
+e3_models:
+  - "yolov8n"
+  - "yolo11n"
+  - "yolo12n"
+
+ablation_models:
+  - name: "mobilenet_v3_small"
+    path: "experiments/models/mobilenet_v3_small.onnx"
+    rq2_path: "experiments/results/rq2_mobilenet_v3_small.json"
+  - name: "efficientnet_b0"
+    path: "experiments/models/efficientnet_b0.onnx"
+    rq2_path: "experiments/results/rq2_efficientnet_b0.json"
+  - name: "swin_t"
+    path: "experiments/models/swin_t.onnx"
+    rq2_path: "experiments/results/rq2_swin_t.json"
+  - name: "yolov8n"
+    path: "experiments/models/yolov8n.onnx"
+    rq2_path: null

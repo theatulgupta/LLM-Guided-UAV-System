@@ -1,4 +1,4 @@
-"""Controlled Old-Context vs. New GraphContext ablation runner supporting Gemini, Ollama, and Groq."""
+"""Controlled Old-Context vs. New GraphContext ablation runner for any OpenAI-compatible LLM provider."""
 
 from __future__ import annotations
 
@@ -8,14 +8,18 @@ import os
 from pathlib import Path
 import time
 
+import yaml
+
+from compiler.config import get_settings
+
 from compiler.graph.graph_loader import load_graph
 from compiler.graph.graph_summary import summarize_graph
 from compiler.llm.llm_client import (
     HostedStructuredLlmClient,
     _extract_json_object,
     _openai_compatible_chat,
-    _read_dotenv_var,
     proposal_from_dict,
+    resolve_provider_config,
 )
 from compiler.llm.prompts import (
     SYSTEM_PROMPT,
@@ -27,37 +31,6 @@ from compiler.llm.prompts import (
 from compiler.llm.recommendation_engine import recommend_strategy
 from compiler.pipeline import compile_and_benchmark
 from compiler.strategies import get_strategy
-
-
-def _resolve_provider_config(provider: str, model_arg: str, base_url_arg: str) -> tuple[str, str, str]:
-    # Resolve base_url, model, and api_key for gemini, ollama, or groq.
-    prov = provider.strip().lower()
-    if prov == "ollama":
-        base_url = base_url_arg or os.environ.get("NNC_LLM_BASE_URL", "http://192.168.0.100:11434/v1")
-        model = model_arg or os.environ.get("NNC_LLM_MODEL", "qwen3:8b")
-        api_key = os.environ.get("NNC_LLM_API_KEY", "ollama")
-        return base_url, model, api_key
-    if prov == "groq":
-        base_url = base_url_arg or os.environ.get("NNC_LLM_BASE_URL", "https://api.groq.com/openai/v1")
-        model = model_arg or os.environ.get("NNC_LLM_MODEL", "qwen/qwen3.8-27b")
-        api_key = _read_dotenv_var("GROQ_API_KEY") or _read_dotenv_var("NNC_LLM_API_KEY") or ""
-        if not api_key:
-            raise RuntimeError("Missing GROQ_API_KEY in environment or .env.")
-        return base_url, model, api_key
-    # Default: gemini OpenAI-compatible endpoint.
-    base_url = base_url_arg or os.environ.get(
-        "NNC_LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"
-    )
-    model = model_arg or os.environ.get("NNC_LLM_MODEL", "gemini-flash-lite-latest")
-    api_key = (
-        _read_dotenv_var("GEMINI_API_KEY")
-        or _read_dotenv_var("GOOGLE_API_KEY")
-        or _read_dotenv_var("NNC_LLM_API_KEY")
-        or ""
-    )
-    if not api_key:
-        raise RuntimeError("Missing GEMINI_API_KEY in environment or .env.")
-    return base_url, model, api_key
 
 
 class OldContextClient:
@@ -147,16 +120,24 @@ class NewContextClient(HostedStructuredLlmClient):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run controlled Old vs New GraphContext ablation")
-    parser.add_argument("--provider", default=os.environ.get("NNC_ABLATION_PROVIDER", "gemini"), choices=("gemini", "ollama", "groq"))
+    parser.add_argument("--config", default="experiments/configs/rq_suite.yaml", help="Suite config YAML defining ablation_models")
+    parser.add_argument("--provider", default=os.environ.get("NNC_ABLATION_PROVIDER", "gemini"), help="Provider preset or custom OpenAI-compatible name")
     parser.add_argument("--model", default="")
     parser.add_argument("--base-url", default="")
     parser.add_argument("--sleep", type=float, default=2.0)
     parser.add_argument("--out", default="experiments/results/ablation_old_vs_new_context.json")
     args = parser.parse_args()
 
-    base_url, llm_model, api_key = _resolve_provider_config(args.provider, args.model, args.base_url)
+    cfg_file = Path(args.config)
+    suite_cfg = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) if cfg_file.is_file() else {}
+    eval_cfg = suite_cfg.get("evaluation") or {}
+    min_cosine = float(eval_cfg.get("min_cosine", get_settings().constraints.min_cosine))
+    warmup_iters = int(eval_cfg.get("warmup", 5))
+    meas_iters = int(eval_cfg.get("iters", 20))
 
-    # Run a 1-call preflight check on tiny_cnn.onnx before starting the 4-model loop.
+    base_url, llm_model, api_key = resolve_provider_config(args.provider, model=args.model, base_url=args.base_url)
+
+    # Run a 1-call preflight check on tiny_cnn.onnx before starting the multi-model loop.
     preflight_summary = summarize_graph(load_graph(Path("fixtures/tiny_cnn.onnx")))
     preflight_client = NewContextClient(model=llm_model, base_url=base_url, api_key=api_key)
     preflight_rec = recommend_strategy(preflight_summary, client=preflight_client, fallback_on_error=False)
@@ -164,12 +145,13 @@ def main() -> None:
         raise RuntimeError(f"Preflight failed on tiny_cnn.onnx with {llm_model} at {base_url}")
     print(f"[preflight OK] provider={args.provider} model={llm_model} strategy={preflight_rec.strategy.name}", flush=True)
 
-    models = [
-        ("mobilenet_v3_small", "experiments/models/mobilenet_v3_small.onnx", "experiments/results/rq2_mobilenet_v3_small.json"),
-        ("efficientnet_b0", "experiments/models/efficientnet_b0.onnx", "experiments/results/rq2_efficientnet_b0.json"),
-        ("swin_t", "experiments/models/swin_t.onnx", "experiments/results/rq2_swin_t.json"),
-        ("yolov8n", "experiments/models/yolov8n.onnx", None),
+    raw_models = suite_cfg.get("ablation_models") or [
+        {"name": "mobilenet_v3_small", "path": "experiments/models/mobilenet_v3_small.onnx", "rq2_path": "experiments/results/rq2_mobilenet_v3_small.json"},
+        {"name": "efficientnet_b0", "path": "experiments/models/efficientnet_b0.onnx", "rq2_path": "experiments/results/rq2_efficientnet_b0.json"},
+        {"name": "swin_t", "path": "experiments/models/swin_t.onnx", "rq2_path": "experiments/results/rq2_swin_t.json"},
+        {"name": "yolov8n", "path": "experiments/models/yolov8n.onnx", "rq2_path": None},
     ]
+    models = [(str(m["name"]), str(m["path"]), m.get("rq2_path")) for m in raw_models]
 
     all_results = []
     for name, mpath, rq2_path in models:
@@ -187,7 +169,15 @@ def main() -> None:
         }
 
         ort_rec = compile_and_benchmark(
-            Path(mpath), strategy_obj=get_strategy("ort_all"), check_fidelity=True, warmup=5, iters=20, results_dir=None
+            Path(mpath),
+            strategy_obj=get_strategy("ort_all"),
+            check_fidelity=True,
+            enforce_constraints=True,
+            min_cosine=min_cosine,
+            max_latency_ms=None,
+            warmup=warmup_iters,
+            iters=meas_iters,
+            results_dir=None,
         )
         pool_p95s = [ort_rec["benchmark"]["latency_ms"]["p95"]] if ort_rec["compile"]["ok"] else []
 
@@ -214,13 +204,16 @@ def main() -> None:
                     Path(mpath),
                     strategy_obj=rec_obj.strategy,
                     check_fidelity=True,
-                    warmup=5,
-                    iters=20,
+                    enforce_constraints=True,
+                    min_cosine=min_cosine,
+                    max_latency_ms=None,
+                    warmup=warmup_iters,
+                    iters=meas_iters,
                     results_dir=None,
                 )
                 bench_rec["strategy"] = rec_obj.to_dict()
                 history.append(bench_rec)
-                if bench_rec["compile"]["ok"]:
+                if bench_rec["compile"]["ok"] and bench_rec.get("constraint_ok") is not False:
                     compile_ok_count += 1
                     p95 = bench_rec["benchmark"]["latency_ms"]["p95"]
                     mean = bench_rec["benchmark"]["latency_ms"]["mean"]

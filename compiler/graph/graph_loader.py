@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import onnx
-from onnx import checker
+from onnx import TensorProto, checker
+from onnx.external_data_helper import convert_model_from_external_data
 
 from compiler.utils import sha256_bytes, sha256_file
 
@@ -29,8 +30,26 @@ class LoadedGraph:
 
 
 def load_graph(path: Path, *, check: bool = True) -> LoadedGraph:
-    data = path.read_bytes()
-    model = onnx.load(str(path))
+    """Load an ONNX model from disk and embed any external tensor data in memory.
+
+    Downstream quantization and backend passes serialize models into temporary
+    directories, so external `.onnx.data` tensors must be internalized up front
+    while preserving the original proto SHA-256 for history matching.
+    """
+    raw = path.read_bytes()
+    stub = onnx.load_from_string(raw)
+    has_ext = any(init.data_location == TensorProto.EXTERNAL for init in stub.graph.initializer) or any(
+        attr.HasField("t") and attr.t.data_location == TensorProto.EXTERNAL
+        for node in stub.graph.node
+        for attr in node.attribute
+    )
+    if has_ext:
+        model = onnx.load(str(path), load_external_data=True)
+        convert_model_from_external_data(model)
+        data = model.SerializeToString()
+    else:
+        model = stub
+        data = raw
     if check:
         checker.check_model(model)
     return LoadedGraph(model=model, source=str(path), sha256=sha256_file(path), bytes=data)

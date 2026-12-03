@@ -68,6 +68,7 @@ class InferenceNode(Node):
     def __init__(self) -> None:
         super().__init__("inference_node")
         self.declare_parameter("model_path", str(_repo_root() / "experiments" / "models" / "yolov8n.onnx"))
+        self.declare_parameter("deployment_json", "")  # tuned artifact from `nnc export-deployment` (preferred)
         self.declare_parameter("graph_opt", "extended")
         self.declare_parameter("execution_provider", "CPUExecutionProvider")
         self.declare_parameter("intra_op_num_threads", 0)
@@ -105,21 +106,32 @@ class InferenceNode(Node):
         ep = str(self.get_parameter("execution_provider").value)
         intra = int(self.get_parameter("intra_op_num_threads").value)
         inter = int(self.get_parameter("inter_op_num_threads").value)
+        deployment = str(self.get_parameter("deployment_json").value).strip()
         try:
             from nnc.backends.ort_cpu import OrtCpuBackend
             from nnc.artifact import LoadedArtifact
             from compiler.utils import sha256_file
 
-            if not model_path.is_file():
-                raise FileNotFoundError(f"ONNX model not found: {model_path}")
-            model_bytes = model_path.read_bytes()
-            compiled = OrtCpuBackend().compile(
-                model_bytes,
-                graph_opt=graph_opt,
-                execution_provider=ep,
-                intra_op_num_threads=intra,
-                inter_op_num_threads=inter,
-            )
+            if deployment:
+                from compiler.deploy import load_deployment
+
+                dep_path = Path(deployment).expanduser()
+                model_bytes, session_kwargs, manifest = load_deployment(dep_path)
+                model_path = dep_path.parent / manifest["artifact"]["path"]
+                graph_opt = str(session_kwargs.get("graph_opt", graph_opt))
+                ep = str(session_kwargs.get("execution_provider", ep))
+                compiled = OrtCpuBackend().compile(model_bytes, **session_kwargs)
+            else:
+                if not model_path.is_file():
+                    raise FileNotFoundError(f"ONNX model not found: {model_path}")
+                model_bytes = model_path.read_bytes()
+                compiled = OrtCpuBackend().compile(
+                    model_bytes,
+                    graph_opt=graph_opt,
+                    execution_provider=ep,
+                    intra_op_num_threads=intra,
+                    inter_op_num_threads=inter,
+                )
             sess_in = compiled.session.get_inputs()[0]
             shape = tuple(int(d) if isinstance(d, int) and d > 0 else 1 for d in sess_in.shape)
             self._artifact = LoadedArtifact(
@@ -143,7 +155,14 @@ class InferenceNode(Node):
             self._error = f"{type(exc).__name__}: {exc}"
             self.get_logger().error(f"ORT artifact load failed: {self._error}")
 
-    def _run_feeds(self, feeds: dict[str, np.ndarray], source: str) -> None:
+    def _run_feeds(
+        self,
+        feeds: dict[str, np.ndarray],
+        source: str,
+        *,
+        preprocess_ms: float | None = None,
+        msg_age_ms: float | None = None,
+    ) -> None:
         from nnc.artifact import infer_once
 
         t0 = time.perf_counter()
@@ -169,6 +188,12 @@ class InferenceNode(Node):
             "missed_deadline_pct": (100.0 * self._missed_deadlines / n),
             "latency_ms": sample.latency_ms,
             "wall_ms": wall_ms,
+            "breakdown_ms": {
+                "msg_age_at_callback": msg_age_ms,
+                "preprocess": preprocess_ms,
+                "inference": sample.latency_ms,
+                "callback_total": None if preprocess_ms is None else preprocess_ms + wall_ms,
+            },
             "stats": {
                 "mean": sum(ordered) / n,
                 "p50": p50,
@@ -192,10 +217,22 @@ class InferenceNode(Node):
             self._publish({"ok": False, "error": self._error, "source": "camera", "fps_claimed": False}, None, False)
             return
         try:
+            t_cb = time.time()
+            msg_age_ms = None
+            stamp = getattr(getattr(msg, "header", None), "stamp", None)
+            if stamp is not None and (stamp.sec or stamp.nanosec):
+                msg_age_ms = (t_cb - (stamp.sec + stamp.nanosec * 1e-9)) * 1000.0
             shape = self._artifact.input_shape
             th, tw = (shape[2], shape[3]) if len(shape) == 4 else (640, 640)
+            t_pre = time.perf_counter()
             tensor = _resize_chw_from_image_msg(msg, (th, tw))
-            self._run_feeds({self._artifact.input_name: tensor}, source="camera")
+            pre_ms = (time.perf_counter() - t_pre) * 1000.0
+            self._run_feeds(
+                {self._artifact.input_name: tensor},
+                source="camera",
+                preprocess_ms=pre_ms,
+                msg_age_ms=msg_age_ms,
+            )
         except Exception as exc:  # noqa: BLE001
             self._publish({"ok": False, "error": str(exc), "source": "camera", "fps_claimed": False}, None, False)
 

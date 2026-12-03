@@ -17,7 +17,7 @@
         "opset": { "type": "integer" }
       }
     },
-    "backend": { "type": "string", "enum": ["ort_cpu", "tensorrt"] },
+    "backend": { "type": "string", "enum": ["ort_cpu", "ort", "tensorrt"] },
     "strategy": { "type": "object" },
     "compile": {
       "type": "object",

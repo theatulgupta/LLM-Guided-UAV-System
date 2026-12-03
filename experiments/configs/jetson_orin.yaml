@@ -1,0 +1,40 @@
+# Jetson Orin hardware-in-the-loop configuration (matches run_benchmark_suite.py schema).
+experiment: jetson_orin_benchmark
+seed: 0
+models:
+  - name: yolov8n
+    path: experiments/models/yolov8n.onnx
+    task: detection
+  - name: efficientnet_b0
+    path: experiments/models/efficientnet_b0.onnx
+    task: classification
+  - name: swin_t
+    path: experiments/models/swin_t.onnx
+    task: classification
+benchmark:
+  warmup_iterations: 15
+  measured_iterations: 100
+  independent_repetitions: 3
+  sustained_s: 60
+telemetry:
+  source: tegrastats
+  measure_memory: true
+fidelity:
+  samples: 20
+constraints:
+  enforce_constraints: true
+  min_cosine: 0.99
+  max_latency_ms: 80.0
+search:
+  random_valid_trials: 8
+  llm_shots: 5
+  providers: [CPUExecutionProvider, CUDAExecutionProvider, TensorRTExecutionProvider]
+quantization:
+  primary_model: yolov8n
+  coco128_yaml: experiments/data/coco128/coco128.yaml
+  coco128_images: experiments/data/coco128/images/train2017
+  calibration_samples: 32
+provider:
+  default: gemini
+  gemini_model: gemini-flash-lite-latest
+  ollama_model: qwen3:8b

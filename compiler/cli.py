@@ -8,6 +8,7 @@ import sys
 import uuid
 from pathlib import Path
 
+from compiler.config import get_settings
 from compiler.errors import UnknownStrategyError
 from compiler.graph.graph_loader import load_graph
 from compiler.graph.graph_summary import summarize_graph
@@ -24,7 +25,7 @@ from nnc.probe import probe_host
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FIXTURE = REPO_ROOT / "fixtures" / "tiny_cnn.onnx"
-DEFAULT_RESULTS = REPO_ROOT / "experiments" / "results"
+DEFAULT_RESULTS = REPO_ROOT / get_settings().results_dir
 
 
 def _print(data: object) -> None:
@@ -74,7 +75,7 @@ def cmd_recommend(args: argparse.Namespace) -> int:
         proposal_check["config"] = payload["config"]
     if payload.get("passes") is not None:
         proposal_check["passes"] = payload["passes"]
-    validate_llm_proposal(proposal_check)
+    validate_llm_proposal(proposal_check, allow_default_threads=(args.strategy is not None))
     if args.show_prompt:
         payload["prompt"] = user_prompt(summary)
     _print(payload)
@@ -204,18 +205,120 @@ def cmd_eval_baselines(args: argparse.Namespace) -> int:
     from compiler.llm.llm_client import build_client
 
     llm_client = build_client() if args.with_llm else None
+    seeds = [int(x) for x in args.seeds.split(",") if x.strip()] if args.seeds else [0]
     report = run_oracle_and_baselines(
         Path(args.model),
         budget_evals=args.budget,
         warmup=args.warmup,
         iters=args.iters,
+        repeats=args.repeats,
         metric=args.metric,
+        seeds=seeds,
         include_int8_static=args.include_int8_static,
         llm_client=llm_client,
+        llm_rounds=args.llm_rounds,
+        remeasure_repeats=args.remeasure_repeats,
         out_json=Path(args.out) if args.out else None,
     )
-    _print(report)
+    _print({k: v for k, v in report.items() if k != "sweep"})
     return 0
+
+
+def cmd_schema(args: argparse.Namespace) -> int:
+    # Check or regenerate schemas/llm-proposal.schema.json from compiler/strategies.py.
+    from compiler.schema_validate import LLM_PROPOSAL_SCHEMA_PATH, check_schema_consistency
+    from compiler.strategies import proposal_json_schema
+
+    if args.write:
+        LLM_PROPOSAL_SCHEMA_PATH.write_text(
+            json.dumps(proposal_json_schema(), indent=2) + "\n",
+            encoding="utf-8",
+        )
+        _print({"wrote": str(LLM_PROPOSAL_SCHEMA_PATH)})
+        return 0
+    check_schema_consistency()
+    _print({"ok": True, "schema": str(LLM_PROPOSAL_SCHEMA_PATH)})
+    return 0
+
+
+def cmd_export_deployment(args: argparse.Namespace) -> int:
+    # Freeze a tuned strategy config into a deployable ONNX + manifest for on-board nodes.
+    from compiler.deploy import export_deployment, strategy_from_result
+
+    entry = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    if args.key:
+        for part in args.key.split("."):
+            entry = entry[part]
+    strategy = strategy_from_result(entry)
+    manifest_path = export_deployment(
+        Path(args.model),
+        strategy,
+        Path(args.out),
+        provenance={"source_file": args.config, "key": args.key},
+    )
+    _print({"manifest": str(manifest_path)})
+    return 0
+
+
+def cmd_device_check(args: argparse.Namespace) -> int:
+    # Readiness check: providers, precisions, Jetson power mode, telemetry, and test builds.
+    import time as _time
+
+    from compiler.strategies import (
+        available_execution_providers,
+        available_precisions,
+        search_space,
+        strategy_from_config,
+    )
+    from compiler.telemetry import TelemetrySampler, host_load_snapshot
+    from nnc.probe import probe_host_light
+
+    model = Path(args.model) if args.model else DEFAULT_FIXTURE
+    if not model.is_file():
+        write_tiny_cnn(model)
+
+    with TelemetrySampler(interval_s=0.1) as sampler:
+        _time.sleep(0.25)
+
+    avail_eps = available_execution_providers()
+    builds: dict[str, dict[str, object]] = {}
+    for ep in avail_eps:
+        cfg = {
+            "execution_provider": ep,
+            "graph_optimization_level": "extended",
+            "precision": "fp32",
+            "execution_mode": "sequential",
+            "intra_op_num_threads": 1,
+            "inter_op_num_threads": 1,
+            "enable_mem_pattern": True,
+        }
+        rec = compile_and_benchmark(
+            model,
+            strategy_obj=strategy_from_config("ort_extended", cfg),
+            warmup=2,
+            iters=10,
+            results_dir=None,
+            telemetry="off",
+        )
+        builds[ep] = {
+            "ok": rec["compile"]["ok"],
+            "providers": rec["compile"].get("providers"),
+            "error": rec["compile"].get("error"),
+            "p95_ms": ((rec.get("benchmark") or {}).get("latency_ms") or {}).get("p95"),
+            "min_cosine": (rec.get("fidelity") or {}).get("min_cosine_similarity"),
+        }
+
+    report = {
+        "host": probe_host_light(),
+        "providers_available": list(avail_eps),
+        "precisions_by_provider": {ep: list(available_precisions(ep)) for ep in avail_eps},
+        "search_space": {k: list(v) for k, v in search_space().items()},
+        "host_load": host_load_snapshot(),
+        "telemetry_probe": sampler.summary(),
+        "builds": builds,
+    }
+    _print(report)
+    return 0 if all(b["ok"] for b in builds.values()) else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -247,7 +350,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     compile_p = sub.add_parser("compile", help="Compile and benchmark")
     compile_p.add_argument("model")
-    compile_p.add_argument("--backend", choices=("ort_cpu", "tensorrt"), default="ort_cpu")
+    compile_p.add_argument("--backend", choices=("ort_cpu", "ort", "tensorrt"), default="ort_cpu")
     compile_p.add_argument("--strategy", default="baseline", choices=ALLOWED_STRATEGY_NAMES)
     compile_p.add_argument("--warmup", type=int, default=10)
     compile_p.add_argument("--iters", type=int, default=50)
@@ -271,11 +374,30 @@ def build_parser() -> argparse.ArgumentParser:
     eb.add_argument("--budget", type=int, default=12)
     eb.add_argument("--warmup", type=int, default=5)
     eb.add_argument("--iters", type=int, default=20)
+    eb.add_argument("--repeats", type=int, default=1)
     eb.add_argument("--metric", default="p95", choices=("mean", "p50", "p95", "p99"))
+    eb.add_argument("--seeds", default="0")
     eb.add_argument("--include-int8-static", action="store_true")
     eb.add_argument("--with-llm", action="store_true")
+    eb.add_argument("--llm-rounds", type=int, default=3)
+    eb.add_argument("--remeasure-repeats", type=int, default=1)
     eb.add_argument("--out", default="")
     eb.set_defaults(func=cmd_eval_baselines)
+
+    sch = sub.add_parser("schema", help="Validate or regenerate schemas/llm-proposal.schema.json")
+    sch.add_argument("--write", action="store_true", help="Write schema JSON from compiler/strategies.py")
+    sch.set_defaults(func=cmd_schema)
+
+    exp = sub.add_parser("export-deployment", help="Export tuned deployment ONNX and JSON manifest")
+    exp.add_argument("--model", required=True)
+    exp.add_argument("--config", required=True, help="JSON result file with strategy/config")
+    exp.add_argument("--key", default="", help="Optional dot path inside --config JSON")
+    exp.add_argument("--out", required=True, help="Output directory for .deploy.onnx/.deploy.json")
+    exp.set_defaults(func=cmd_export_deployment)
+
+    dev = sub.add_parser("device-check", help="Check target host providers, telemetry, and test builds")
+    dev.add_argument("--model", default="")
+    dev.set_defaults(func=cmd_device_check)
     return parser
 
 

@@ -199,7 +199,7 @@ def find_sensitive_quant_nodes(model: onnx.ModelProto) -> list[str]:
     for idx, node in enumerate(nodes):
         if not node.name:
             continue
-        if node.op_type in _SENSITIVE_OPS or "model.22" in node.name or "model.23" in node.name:
+        if node.op_type in _SENSITIVE_OPS:
             excluded.add(node.name)
 
         if node.op_type == "MatMul" and node.output:
@@ -264,18 +264,58 @@ def exclude_sensitive_quant_nodes(model: onnx.ModelProto) -> onnx.ModelProto:
     return updated
 
 
+class PassRegistry:
+    """Extensible registry mapping allowlisted pass names to graph pass callables (OCP)."""
+
+    def __init__(self, passes: dict[str, PassFn] | None = None) -> None:
+        self._passes: dict[str, PassFn] = dict(passes or {})
+
+    def register(self, name: str, fn: PassFn) -> None:
+        """Register or replace a graph pass function."""
+        self._passes[name] = fn
+
+    def names(self) -> tuple[str, ...]:
+        """Return registered pass names."""
+        return tuple(self._passes)
+
+    def apply(self, name: str, model: onnx.ModelProto) -> onnx.ModelProto:
+        """Apply a registered pass or raise ValueError if unknown."""
+        fn = self._passes.get(name)
+        if fn is None:
+            raise ValueError(f"pass {name!r} is not allowlisted; allowed={sorted(self._passes)}")
+        return fn(model)
+
+    def apply_strategy(
+        self,
+        model: onnx.ModelProto,
+        strategy: Strategy,
+        *,
+        verify_contracts: bool = True,
+    ) -> onnx.ModelProto:
+        """Sequentially apply a strategy's passes and optionally verify dimensional contracts."""
+        updated = onnx.ModelProto()
+        updated.CopyFrom(model)
+        for name in strategy.passes:
+            updated = self.apply(name, updated)
+        if verify_contracts:
+            verify_dimensional_contracts(updated)
+        return updated
+
+
 ALLOWED_PASSES: dict[str, PassFn] = {
     "onnx_shape_infer": onnx_shape_infer,
     "eliminate_nop_nodes": eliminate_nop_nodes,
     "fuse_bn_into_conv": fuse_bn_into_conv,
     "exclude_sensitive_quant_nodes": exclude_sensitive_quant_nodes,
 }
+DEFAULT_PASS_REGISTRY = PassRegistry(ALLOWED_PASSES)
 
 
 def apply_pass(name: str, model: onnx.ModelProto) -> onnx.ModelProto:
-    if name not in ALLOWED_PASSES:
-        raise ValueError(f"pass {name!r} is not allowlisted; allowed={sorted(ALLOWED_PASSES)}")
-    return ALLOWED_PASSES[name](model)
+    """Apply a named pass using DEFAULT_PASS_REGISTRY."""
+    if name in ALLOWED_PASSES and name not in DEFAULT_PASS_REGISTRY._passes:
+        DEFAULT_PASS_REGISTRY.register(name, ALLOWED_PASSES[name])
+    return DEFAULT_PASS_REGISTRY.apply(name, model)
 
 
 def apply_strategy(
@@ -284,11 +324,9 @@ def apply_strategy(
     *,
     verify_contracts: bool = True,
 ) -> onnx.ModelProto:
-    updated = onnx.ModelProto()
-    updated.CopyFrom(model)
-    for name in strategy.passes:
-        updated = apply_pass(name, updated)
-    # Catch shape/dimension mismatches before handing the graph to ORT.
-    if verify_contracts:
-        verify_dimensional_contracts(updated)
-    return updated
+    """Apply all passes configured on `strategy` and verify contracts when requested."""
+    return DEFAULT_PASS_REGISTRY.apply_strategy(
+        model,
+        strategy,
+        verify_contracts=verify_contracts,
+    )

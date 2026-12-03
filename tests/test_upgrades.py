@@ -751,4 +751,410 @@ def test_pipeline_timing_and_multi_sample_fidelity(tiny_path) -> None:
     assert rec["timing"]["compile_ms"] >= 0.0
     assert rec["compile"]["model_size_mb"] > 0.0
     assert rec["compile"]["compiled_size_mb"] > 0.0
+    assert rec["compile"]["precision_effective"] == "fp32"
+    assert rec["compile"]["quantized_op_count"] == 0
     assert rec["constraint_ok"] is True
+
+
+def test_schema_requires_config_validates_threads_and_available_ep() -> None:
+    from compiler.strategies import available_execution_providers, canonicalize_config, search_space
+
+    with pytest.raises(SchemaError):
+        validate_llm_proposal({"strategy": "ort_all", "rationale": "missing config", "source": "unit"})
+
+    # Legacy opt-out works only when require_config=False
+    validate_llm_proposal({"strategy": "ort_all", "rationale": "ok", "source": "unit"}, require_config=False)
+
+    base_cfg = {
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "all",
+        "precision": "fp32",
+        "execution_mode": "sequential",
+        "intra_op_num_threads": 0,
+        "inter_op_num_threads": 1,
+        "enable_mem_pattern": True,
+    }
+    with pytest.raises(SchemaError):
+        validate_llm_proposal({"strategy": "ort_all", "config": base_cfg, "rationale": "0 threads", "source": "unit"})
+
+    bad_ep = dict(base_cfg, intra_op_num_threads=4, execution_provider="XNNPACKExecutionProvider")
+    with pytest.raises(SchemaError):
+        validate_llm_proposal({"strategy": "ort_all", "config": bad_ep, "rationale": "unavailable ep", "source": "unit"})
+
+    bad_fp16 = dict(base_cfg, intra_op_num_threads=4, precision="fp16")
+    with pytest.raises(SchemaError):
+        validate_llm_proposal({"strategy": "ort_all", "config": bad_fp16, "rationale": "fp16 blocked", "source": "unit"})
+
+    space = search_space()
+    assert tuple(space["execution_provider"]) == tuple(available_execution_providers())
+
+    canon, resolved, notes = canonicalize_config(
+        dict(base_cfg, intra_op_num_threads=4, inter_op_num_threads=2),
+        strategy_name="ort_all",
+    )
+    assert canon["inter_op_num_threads"] == 1
+    assert resolved == "ort_all"
+    assert any("inter_op" in n for n in notes)
+
+
+def test_recommend_strategy_rejects_duplicates_and_reports_canonicalized(tiny_path) -> None:
+    from compiler.llm.llm_client import proposal_from_dict
+
+    summary = summarize_graph(load_graph(tiny_path))
+    dup_cfg = {
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "extended",
+        "precision": "fp32",
+        "execution_mode": "sequential",
+        "intra_op_num_threads": 2,
+        "inter_op_num_threads": 2,  # dead knob -> canonicalized to 1
+        "enable_mem_pattern": True,
+    }
+    history = [
+        {
+            "model": {"sha256": summary.sha256},
+            "strategy": {"strategy": "ort_extended", "config": dict(dup_cfg, inter_op_num_threads=1)},
+            "compile": {"ok": True},
+            "benchmark": {"latency_ms": {"mean": 1.0, "p95": 1.2}},
+        }
+    ]
+    always_dup = MockLlmClient(
+        {
+            "strategy": "ort_extended",
+            "config": dup_cfg,
+            "rationale": "repeat exact equivalent config",
+            "source": "mock",
+        }
+    )
+    with pytest.raises(SchemaError, match="Duplicate configuration"):
+        recommend_strategy(summary, client=always_dup, history_feedback=history, fallback_on_error=False)
+
+    fallback_rec = recommend_strategy(summary, client=always_dup, history_feedback=history, fallback_on_error=True)
+    assert fallback_rec.fallback_triggered is True
+    assert "Duplicate configuration" in (fallback_rec.rejection_reason or "")
+
+    class _RetryOnceClient:
+        name = "retry_once"
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def propose(self, _summary, *, history_feedback=None):
+            self.calls += 1
+            if self.calls == 1:
+                return proposal_from_dict(
+                    {"strategy": "ort_extended", "config": dup_cfg, "rationale": "first duplicate", "source": "mock"}
+                )
+            assert history_feedback and any(
+                "duplicate_config_rejected" in ((r.get("constraints") or {}).get("violations") or [])
+                for r in history_feedback
+            )
+            return proposal_from_dict(
+                {
+                    "strategy": "ort_all",
+                    "config": dict(dup_cfg, graph_optimization_level="all", inter_op_num_threads=1, intra_op_num_threads=4),
+                    "rationale": "distinct config on retry",
+                    "source": "mock",
+                }
+            )
+
+    retried = recommend_strategy(summary, client=_RetryOnceClient(), history_feedback=history, max_dedup_retries=1)
+    assert retried.fallback_triggered is False
+    assert retried.strategy.ort_graph_opt == "all"
+    assert retried.proposal.first_try_valid is False
+    assert retried.proposal.attempts == 2
+
+
+def test_ablation_prompts_and_strict_budget_truncation(tiny_path) -> None:
+    from compiler.llm.prompts import (
+        SYSTEM_PROMPT_NO_HW_RULES,
+        SYSTEM_PROMPT_NO_RULES,
+        allowlist_block,
+        build_prompt_report,
+    )
+    from compiler.strategies import search_space
+
+    assert "ARM64" not in SYSTEM_PROMPT_NO_HW_RULES
+    assert "4-8 shared" not in SYSTEM_PROMPT_NO_HW_RULES
+    assert "Decision rules" not in SYSTEM_PROMPT_NO_RULES
+    assert str(search_space()["execution_provider"]) in allowlist_block()
+
+    summary = summarize_graph(load_graph(tiny_path))
+    hist = [
+        {
+            "model": {"sha256": summary.sha256},
+            "strategy": {"strategy": "ort_all", "config": {"precision": "fp32", "intra_op_num_threads": t}},
+            "compile": {"ok": True},
+            "benchmark": {"latency_ms": {"mean": 1.0, "p95": 1.2}},
+        }
+        for t in (1, 2, 4, 8)
+    ]
+    with pytest.raises(ValueError, match="exceeds max_chars"):
+        build_prompt_report(summary, history_feedback=hist, max_chars=500, strict=True)
+
+
+def test_quantizer_op_count_and_static_calibration_gate(tiny_path) -> None:
+    from compiler.optimization.quantizer import count_quantized_ops
+
+    raw = tiny_path.read_bytes()
+    assert count_quantized_ops(raw) == 0
+
+    q_dyn = quantize_model_bytes(raw, "int8_dynamic")
+    assert count_quantized_ops(q_dyn) > 0
+
+    with pytest.raises(ValueError, match="calibration_images"):
+        quantize_model_bytes(raw, "int8_static")
+
+    static_strat = strategy_from_config(
+        "ort_extended",
+        {
+            "execution_provider": "CPUExecutionProvider",
+            "graph_optimization_level": "extended",
+            "precision": "int8_static",
+            "execution_mode": "sequential",
+            "intra_op_num_threads": 2,
+            "inter_op_num_threads": 1,
+            "enable_mem_pattern": True,
+        },
+    )
+    rec = compile_and_benchmark(tiny_path, strategy_obj=static_strat, enforce_constraints=True, warmup=1, iters=1)
+    assert rec["compile"]["ok"] is False
+    assert rec["constraint_ok"] is False
+
+
+def test_pipeline_input_dtypes_dynamic_non_batch_and_isolated_rss(tiny_path, tmp_path) -> None:
+    from compiler.pipeline import compile_and_benchmark_isolated
+
+    x_dyn = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, "C"])
+    y_dyn = helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, "C"])
+    dyn_model = helper.make_model(
+        helper.make_graph([helper.make_node("Relu", ["x"], ["y"])], "dyn_c", [x_dyn], [y_dyn]),
+        opset_imports=[helper.make_opsetid("", 13)],
+        ir_version=8,
+    )
+    dyn_path = tmp_path / "dyn_c.onnx"
+    onnx.save(dyn_model, dyn_path)
+
+    fail_rec = compile_and_benchmark(dyn_path, strategy_name="ort_basic", warmup=1, iters=1)
+    assert fail_rec["compile"]["ok"] is False
+    assert "dynamic non-batch" in (fail_rec["compile"]["error"] or "")
+
+    ok_rec = compile_and_benchmark(
+        dyn_path,
+        strategy_name="ort_basic",
+        input_shapes={"x": [1, 4]},
+        warmup=1,
+        iters=1,
+    )
+    assert ok_rec["compile"]["ok"] is True
+
+    x_i64 = helper.make_tensor_value_info("ids", TensorProto.INT64, [1, 4])
+    y_f32 = helper.make_tensor_value_info("out", TensorProto.FLOAT, [1, 4])
+    cast_model = helper.make_model(
+        helper.make_graph(
+            [helper.make_node("Cast", ["ids"], ["out"], to=TensorProto.FLOAT)],
+            "i64_in",
+            [x_i64],
+            [y_f32],
+        ),
+        opset_imports=[helper.make_opsetid("", 13)],
+        ir_version=8,
+    )
+    cast_path = tmp_path / "i64.onnx"
+    onnx.save(cast_model, cast_path)
+    cast_rec = compile_and_benchmark(cast_path, strategy_name="ort_basic", warmup=1, iters=1)
+    assert cast_rec["compile"]["ok"] is True
+
+    iso_rec = compile_and_benchmark_isolated(tiny_path, strategy_name="ort_extended", check_fidelity=False, warmup=1, iters=2)
+    assert iso_rec["compile"]["ok"] is True
+    assert iso_rec["benchmark"]["peak_rss_mb"] > 0.0
+
+
+def test_prompt_rules_client_and_signed_regret(tiny_path) -> None:
+    from compiler.llm.llm_client import PromptRulesClient
+
+    summary = summarize_graph(load_graph(tiny_path))
+    client = PromptRulesClient()
+    seen: list[dict[str, object]] = []
+    configs: list[str] = []
+    for _ in range(3):
+        rec = recommend_strategy(summary, client=client, history_feedback=seen or None)
+        configs.append(str(rec.strategy.config_dict()))
+        seen.append({"model": {"sha256": summary.sha256}, "strategy": rec.to_dict()})
+    assert len(set(configs)) == 3
+    assert compute_regret(4.0, 5.0) == pytest.approx(-0.2)
+
+
+def test_gate_rejects_unavailable_provider(monkeypatch) -> None:
+    import onnxruntime as ort
+    from compiler.strategies import validate_strategy_config
+    from nnc.backends.ort_cpu import OrtCpuBackend
+
+    monkeypatch.setattr(ort, "get_available_providers", lambda: ["CPUExecutionProvider"])
+    bad_cfg = {
+        "execution_provider": "XNNPACKExecutionProvider",
+        "graph_optimization_level": "extended",
+        "precision": "fp32",
+        "execution_mode": "sequential",
+        "intra_op_num_threads": 2,
+        "inter_op_num_threads": 1,
+        "enable_mem_pattern": True,
+    }
+    with pytest.raises(ValueError, match="not available"):
+        validate_strategy_config(bad_cfg, check_available=True)
+
+    with pytest.raises(SchemaError, match="not available"):
+        validate_llm_proposal(
+            {"strategy": "ort_extended", "config": bad_cfg, "rationale": "xnnpack test", "source": "unit"}
+        )
+
+    backend = OrtCpuBackend()
+    with pytest.raises(RuntimeError, match="not available"):
+        backend.compile(b"", graph_opt="extended", execution_provider="XNNPACKExecutionProvider")
+
+
+def test_schema_matches_search_space() -> None:
+    from compiler.schema_validate import LLM_PROPOSAL_SCHEMA_PATH, load_schema
+    from compiler.strategies import canonicalize_config, enumerate_strategy_space, proposal_json_schema
+
+    checked_in = load_schema(LLM_PROPOSAL_SCHEMA_PATH)
+    generated = proposal_json_schema()
+    assert checked_in == generated
+
+    space = enumerate_strategy_space(include_int8_static=False, only_available_eps=True)
+    unique_canon = {
+        str(canonicalize_config(s.config_dict(), strategy_name=s.name)[0])
+        for s in space
+    }
+    assert len(space) == 256
+    assert len(unique_canon) < len(space)
+
+
+def test_rq2_reference_is_labelled_and_failed_compile_not_substituted(tiny_path, tmp_path) -> None:
+    import json
+    from compiler.llm.llm_client import resolve_provider_config
+    from scripts.run_rq_benchmarks import calibrate_all_rq2_files
+
+    url, mod, key = resolve_provider_config("custom_vllm", model="qwen3", base_url="http://localhost:8000/v1", api_key="k")
+    assert (url, mod, key) == ("http://localhost:8000/v1", "qwen3", "k")
+
+    bad_cfg = {
+        "execution_provider": "CPUExecutionProvider",
+        "graph_optimization_level": "extended",
+        "precision": "int8_static",
+        "execution_mode": "sequential",
+        "intra_op_num_threads": 2,
+        "inter_op_num_threads": 1,
+        "enable_mem_pattern": True,
+    }
+    good_strat = strategy_from_config(
+        "ort_all",
+        {
+            "execution_provider": "CPUExecutionProvider",
+            "graph_optimization_level": "all",
+            "precision": "fp32",
+            "execution_mode": "sequential",
+            "intra_op_num_threads": 2,
+            "inter_op_num_threads": 1,
+            "enable_mem_pattern": True,
+        },
+    )
+    rq2_file = tmp_path / "rq2_tiny_fixture.json"
+    rq2_file.write_text(
+        json.dumps(
+            {
+                "model": str(tiny_path),
+                "methods": {
+                    "oracle": {"latency_ms": 1.0, "evals": 256, "config": good_strat.config_dict()},
+                    "broken_pick": {"latency_ms": 0.5, "evals": 1, "config": bad_cfg},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    calibrate_all_rq2_files(
+        warmup=1,
+        iters=2,
+        results_dir=tmp_path,
+        models=(("tiny_fixture", str(tiny_path)),),
+        check_fidelity=True,
+    )
+    updated = json.loads(rq2_file.read_text(encoding="utf-8"))
+    assert updated["methods"]["oracle"]["config"] == good_strat.config_dict()
+    assert updated["methods"]["broken_pick"]["latency_ms"] is None
+    assert updated["methods"]["broken_pick"]["compile_ok"] is False
+    assert "calibration_error" in updated["methods"]["broken_pick"]
+    assert updated["reference"]["kind"] == "best_known_after_matched_remeasure"
+    assert updated["reference"]["source_method"] == "oracle"
+    assert updated["reference"]["sweep_winner_config"] == good_strat.config_dict()
+    assert "regret_vs_best_known" in updated["methods"]["oracle"]
+
+
+def test_solid_registries_and_yaml_config_extensibility(tiny_path, tmp_path) -> None:
+    from compiler.config import ProviderPreset, load_compiler_settings
+    from compiler.llm.llm_client import AdvisorRegistry
+    from compiler.llm.transport import ProviderRegistry
+    from compiler.optimization.quantizer import QuantizationContext, QuantizationStrategy, QuantizerRegistry
+    from compiler.pipeline import CompilerPipeline
+    from nnc.backends.base import Backend, BackendRegistry, CompiledModel
+
+    # 1. Config loads custom YAML overrides cleanly
+    custom_yaml = tmp_path / "custom.yaml"
+    custom_yaml.write_text("constraints:\n  min_cosine: 0.97\n  max_latency_ms: 42.0\n", encoding="utf-8")
+    settings = load_compiler_settings(custom_yaml)
+    assert settings.constraints.min_cosine == pytest.approx(0.97)
+    assert settings.constraints.max_latency_ms == pytest.approx(42.0)
+
+    # 2. ProviderRegistry + AdvisorRegistry extend without code modification (OCP)
+    preg = ProviderRegistry()
+    preg.register(ProviderPreset(name="custom_ep", base_url="http://127.0.0.1:9999/v1", model="m1", env_keys=(), default_key="tok"))
+    areg = AdvisorRegistry(provider_registry=preg)
+    advisor = areg.build("custom_ep")
+    assert advisor.model == "m1"
+    assert advisor.base_url == "http://127.0.0.1:9999/v1"
+
+    # 3. BackendRegistry + QuantizerRegistry plug into CompilerPipeline without modifying pipeline.py (DIP/LSP)
+    class _DummyBackend(Backend):
+        name = "dummy"
+        supports_fidelity_reference = False
+
+        def available(self):
+            return True, None
+
+        def compile(self, model_bytes: bytes, *, graph_opt: str) -> CompiledModel:
+            class _FakeIn:
+                name = "x"
+                shape = [1, 1, 8, 8]
+                type = "tensor(float)"
+
+            class _FakeSess:
+                def get_inputs(self):
+                    return [_FakeIn()]
+
+            return CompiledModel(backend="dummy", session=_FakeSess(), input_names=("x",), output_names=("y",), providers=("DummyEP",))
+
+        def infer(self, compiled, feeds):
+            return [feeds["x"] * 0.0]
+
+    class _IdentityQuantizer(QuantizationStrategy):
+        precision = "fp32"
+
+        def __init__(self) -> None:
+            self.called = False
+
+        def quantize(self, model_bytes: bytes, context: QuantizationContext) -> bytes:
+            _ = context
+            self.called = True
+            return model_bytes
+
+    breg = BackendRegistry()
+    breg.register("dummy", _DummyBackend)
+    qreg = QuantizerRegistry()
+    q_impl = _IdentityQuantizer()
+    qreg.register(q_impl)
+
+    pipeline = CompilerPipeline(backend_registry=breg, quantizer_registry=qreg)
+    rec = pipeline.run(tiny_path, backend_name="dummy", strategy_name="ort_basic", warmup=1, iters=2)
+    assert rec["compile"]["ok"] is True
+    assert q_impl.called is True
+    assert rec["compile"]["providers"] == ["DummyEP"]
